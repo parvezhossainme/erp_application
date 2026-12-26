@@ -8,41 +8,30 @@
             <v-card style="padding: 5px; margin-top: 15px;">
                 <div class="row">
                     <div class="col-md-12 mb-2">
-                        <div class="row align-items-center">
-                            <div class="col-md-3">
-                                <input type="text" class="form-control" v-model="filters.search"
-                                    :placeholder="$t('Search name, number or type')" />
-                            </div>
-                            <div class="col-md-1"></div>
-                            <div class="col-md-2">
-                                <select class="form-select" v-model="filters.is_closed">
-                                    <option value="">{{ $t('Open & Closed') }}</option>
-                                    <option value="0">{{ $t('Open only') }}</option>
-                                    <option value="1">{{ $t('Closed only') }}</option>
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <select class="form-select" v-model="filters.account_type_id">
-                                    <option value="">{{ $t('All Types') }}</option>
-                                    <option v-for="type in accountTypes" :key="type.id" :value="type.id">
-                                        {{ $t(type.name) }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <select class="form-select" v-model="filters.is_transaction">
-                                    <option value="">{{ $t('Groups & Transaction') }}</option>
-                                    <option value="0">{{ $t('Groups only') }}</option>
-                                    <option value="1">{{ $t('Transaction only') }}</option>
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <select class="form-select" v-model="filters.active_status">
-                                    <option value="">{{ $t('All Status') }}</option>
-                                    <option value="1">{{ $t('Active') }}</option>
-                                    <option value="0">{{ $t('Inactive') }}</option>
-                                </select>
-                            </div>
+                        <div class="ledger-filter-row">
+                            <input type="text" class="form-control ledger-search" v-model="filters.search"
+                                :placeholder="$t('Search name, number or type')" />
+                            <select class="form-select" v-model="filters.is_closed">
+                                <option value="">{{ $t('Open & Closed') }}</option>
+                                <option value="0">{{ $t('Open only') }}</option>
+                                <option value="1">{{ $t('Closed only') }}</option>
+                            </select>
+                            <select class="form-select" v-model="filters.account_type_id">
+                                <option value="">{{ $t('All Types') }}</option>
+                                <option v-for="type in accountTypes" :key="type.id" :value="type.id">
+                                    {{ $t(type.name) }}
+                                </option>
+                            </select>
+                            <select class="form-select ledger-transaction-filter" v-model="filters.is_transaction">
+                                <option value="">{{ $t('Groups & Transaction') }}</option>
+                                <option value="0">{{ $t('Groups only') }}</option>
+                                <option value="1">{{ $t('Transaction only') }}</option>
+                            </select>
+                            <select class="form-select" v-model="filters.active_status">
+                                <option value="">{{ $t('All Status') }}</option>
+                                <option value="1">{{ $t('Active') }}</option>
+                                <option value="0">{{ $t('Inactive') }}</option>
+                            </select>
                         </div>
                     </div>
 
@@ -217,3 +206,18 @@ onMounted(() => {
 })
 
 </script>
+
+<style scoped>
+.ledger-filter-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.ledger-filter-row > * {
+    width: 100%;
+    min-width: 0;
+}
+</style>
