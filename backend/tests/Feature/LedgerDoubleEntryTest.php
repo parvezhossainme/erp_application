@@ -572,29 +572,28 @@ it('posts fund transfer receiver debit, sender credit and bank charge debit, rev
 });
 
 it('posts cash withdrawal as destination debit and source credit, reversing on delete', function () {
-    $pettyCash = ChartOfAccount::query()->where('account_number', '1120')->firstOrFail();
     $employee = Employee::factory()->create();
 
     $id = $this->actingAs($this->actor, 'sanctum')
         ->postJson('/api/accounting/cash-withdraws', [
             'credit_account_id' => $this->cash->id,
-            'debit_account_id' => $pettyCash->id,
+            'debit_account_id' => $this->bank->id,
             'withdraw_by_emp_id' => $employee->id,
             'withdraw_date' => today()->toDateString(),
             'amount' => 300,
-            'purpose' => 'Petty cash top-up',
+            'purpose' => 'Cash deposit to bank',
         ])
         ->assertCreated()
         ->json('data.id');
 
     approvePending(CashWithdraw::class);
     $withdraw = CashWithdraw::find($id);
-    assertActiveEntryLines($withdraw, ['1120' => [300, 0], '1110' => [0, 300]]);
+    assertActiveEntryLines($withdraw, ['1130' => [300, 0], '1110' => [0, 300]]);
 
     $this->actingAs($this->actor, 'sanctum')
         ->deleteJson("/api/accounting/cash-withdraws/{$id}")
         ->assertOk();
-    expect(ledgerBalance('1120'))->toBe(0.0)
+    expect(ledgerBalance('1130'))->toBe(0.0)
         ->and(ledgerBalance('1110'))->toBe(0.0);
 
     assertLedgerAuditClean();

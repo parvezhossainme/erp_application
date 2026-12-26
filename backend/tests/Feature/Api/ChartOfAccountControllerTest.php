@@ -739,6 +739,8 @@ describe('seeder', function () {
         $cash = ChartOfAccount::where('account_number', '1110')->first();
 
         expect(ChartOfAccount::count())->toBe(113)
+            ->and(ChartOfAccount::where('is_predefined', true)->where('active_status', true)->count())->toBe(45)
+            ->and(ChartOfAccount::where('is_predefined', true)->where('active_status', false)->count())->toBe(68)
             ->and($cash->parent->account_number)->toBe('1100')
             ->and($cash->sibling_level)->toBe(2)
             ->and($cash->is_transaction)->toBeTrue()
@@ -769,6 +771,7 @@ describe('seeder', function () {
             expect($account)->not->toBeNull()
                 ->and($account->is_predefined)->toBeTrue()
                 ->and($account->is_transaction)->toBeTrue()
+                ->and($account->active_status)->toBeTrue()
                 ->and($account->isApproved())->toBeTrue();
         }
     });
