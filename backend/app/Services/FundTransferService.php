@@ -74,7 +74,7 @@ class FundTransferService
         return DB::transaction(function () use ($transfer) {
             $this->approvalService->approve($transfer);
 
-            if (! $this->ledgerPostingService->entryFor($transfer)) {
+            if (! $this->ledgerPostingService->activeEntryFor($transfer)) {
                 $this->post($transfer);
             }
 

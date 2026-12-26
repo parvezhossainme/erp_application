@@ -187,7 +187,7 @@ class DemoDataSeeder extends Seeder
                 ])->all(),
             ]);
 
-            $saleService->approve($sale);
+            $sale = $saleService->approve($sale);
 
             if ($paidAmount > 0) {
                 $saleService->recordPayment($sale, [
@@ -226,7 +226,7 @@ class DemoDataSeeder extends Seeder
                 'items' => [['product_id' => $products[$productIndex]->id, 'item_name' => $products[$productIndex]->name, 'qty' => $qty, 'unit_price' => $unitPrice, 'discount' => 0, 'vat' => 0]],
             ]);
 
-            $purchaseService->approve($purchase);
+            $purchase = $purchaseService->approve($purchase);
 
             if ($paidAmount > 0) {
                 $payment = $paymentService->create([

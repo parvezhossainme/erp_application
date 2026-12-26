@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AccountTransaction;
 use App\Models\ChartOfAccount;
 use App\Models\Employee;
 use App\Models\IncomeExpenseTransaction;
@@ -194,13 +193,13 @@ describe('account balances', function () {
 
         expect((float) $rent->fresh()->balance)->toBe(1000.0)
             ->and((float) $cash->fresh()->balance)->toBe(-1000.0)
-            ->and(AccountTransaction::query()->whereMorphedTo('source', IncomeExpenseTransaction::find($id))->count())->toBe(1);
+            ->and(activeEntryCount())->toBe(1);
 
         $this->actingAs($actor, 'sanctum')->deleteJson("/api/income-expenses/{$id}")->assertOk();
 
         expect((float) $rent->fresh()->balance)->toBe(0.0)
             ->and((float) $cash->fresh()->balance)->toBe(0.0)
-            ->and(AccountTransaction::count())->toBe(0);
+            ->and(activeEntryCount())->toBe(0);
     });
 
     it('rejects posting to a group account', function () {

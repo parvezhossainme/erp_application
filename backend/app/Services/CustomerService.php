@@ -114,7 +114,7 @@ class CustomerService
         return DB::transaction(function () use ($customer) {
             $this->approvalService->approve($customer);
 
-            if (! $this->ledgerPostingService->entryFor($customer)) {
+            if (! $this->ledgerPostingService->activeEntryFor($customer)) {
                 $this->postOpeningBalance($customer);
             }
 

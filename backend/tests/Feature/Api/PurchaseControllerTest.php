@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AccountTransaction;
 use App\Models\ChartOfAccount;
 use App\Models\Employee;
 use App\Models\InventoryUnit;
@@ -30,6 +29,10 @@ function purchasePayload(int $supplierId, array $overrides = []): array
         ],
     ], $overrides);
 }
+
+beforeEach(function () {
+    $this->seed(ChartOfAccountSeeder::class);
+});
 
 describe('index', function () {
     it('returns 401 when no token is provided', function () {
@@ -565,7 +568,7 @@ describe('chart of account posting', function () {
             ->and((float) $this->payable->fresh()->balance)->toBe(0.0);
     });
 
-    it('rewrites its journal entry in place when the items change', function () {
+    it('replaces its journal entry when the items change', function () {
         $actor = adminUser();
         $supplier = Supplier::factory()->create();
 
@@ -583,7 +586,7 @@ describe('chart of account posting', function () {
 
         expect((float) $this->inventory->fresh()->balance)->toBe(100.0)
             ->and((float) $this->payable->fresh()->balance)->toBe(100.0)
-            ->and(AccountTransaction::count())->toBe(1);
+            ->and(activeEntryCount())->toBe(1);
     });
 
     it('reverses the posting when the purchase is deleted', function () {
@@ -599,7 +602,7 @@ describe('chart of account posting', function () {
 
         expect((float) $this->inventory->fresh()->balance)->toBe(0.0)
             ->and((float) $this->payable->fresh()->balance)->toBe(0.0)
-            ->and(AccountTransaction::count())->toBe(0);
+            ->and(activeEntryCount())->toBe(0);
     });
 
     it('deletes a purchase that never posted a journal entry', function () {

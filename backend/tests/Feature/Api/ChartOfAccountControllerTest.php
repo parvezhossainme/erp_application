@@ -368,7 +368,7 @@ describe('update', function () {
         $this->assertDatabaseHas('chart_of_accounts', ['id' => $account->id, 'account_type_id' => AccountType::ASSET]);
     });
 
-    it('does not post a second opening entry when the account is edited', function () {
+    it('reposts its opening entry at the new date when the account is edited', function () {
         $this->seed(ChartOfAccountSeeder::class);
         $actor = adminUser();
 
@@ -384,9 +384,11 @@ describe('update', function () {
             ->assertJsonPath('data.approved_at', null);
         approvePending();
 
-        $entry = AccountTransaction::query()->whereMorphedTo('source', ChartOfAccount::find($id))->sole();
+        $account = ChartOfAccount::find($id);
+        $entry = activeLedgerEntry($account);
 
-        expect($entry->date->toDateString())->toBe('2026-02-01');
+        expect($entry->date->toDateString())->toBe('2026-02-01')
+            ->and((float) $account->balance)->toBe(20000.0);
     });
 
     it('moves an account and re-levels its subtree', function () {

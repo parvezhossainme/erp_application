@@ -158,7 +158,7 @@ class ChartOfAccountService
         return DB::transaction(function () use ($account) {
             $this->approvalService->approve($account);
 
-            if (! $this->ledgerPostingService->entryFor($account)) {
+            if (! $this->ledgerPostingService->activeEntryFor($account)) {
                 $this->postOpeningBalance($account);
             }
 

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AccountTransaction;
 use App\Models\ChartOfAccount;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
@@ -308,12 +307,12 @@ describe('accounting', function () {
             ->assertOk();
 
         expect(ledgerBalance('1191'))->toBe(6000.0)
-            ->and(AccountTransaction::count())->toBe(1);
+            ->and(activeEntryCount())->toBe(1);
 
         $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/hr/employee-advances/{$id}")->assertOk();
 
         expect(ledgerBalance('1191'))->toBe(0.0)
-            ->and(AccountTransaction::count())->toBe(0);
+            ->and(activeEntryCount())->toBe(0);
     });
 
     it('posts a cash repayment into the cash account and reverses it when deleted', function () {
@@ -330,7 +329,7 @@ describe('accounting', function () {
         $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/hr/advance-recoveries/{$recovery->id}")->assertOk();
 
         expect(ledgerBalance('1110'))->toBe(0.0)
-            ->and(AccountTransaction::count())->toBe(0);
+            ->and(activeEntryCount())->toBe(0);
     });
 
     it('requires an open asset account to pay the advance from', function () {

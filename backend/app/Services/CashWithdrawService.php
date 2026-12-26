@@ -81,7 +81,7 @@ class CashWithdrawService
         return DB::transaction(function () use ($withdraw) {
             $this->approvalService->approve($withdraw);
 
-            if (! $this->ledgerPostingService->entryFor($withdraw)) {
+            if (! $this->ledgerPostingService->activeEntryFor($withdraw)) {
                 $this->ledgerPostingService->post($withdraw, [
                     'date' => $withdraw->withdraw_date->toDateString(),
                     'general_particular' => 'Cash Withdraw',

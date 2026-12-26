@@ -121,7 +121,7 @@ class SupplierService
         return DB::transaction(function () use ($supplier) {
             $this->approvalService->approve($supplier);
 
-            if (! $this->ledgerPostingService->entryFor($supplier)) {
+            if (! $this->ledgerPostingService->activeEntryFor($supplier)) {
                 $this->postOpeningBalance($supplier);
             }
 

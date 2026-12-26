@@ -37,8 +37,14 @@ function pendingSalePayload(int $customerId): array
 dataset('approvable resources', [
     'customers' => ['customers', fn () => Customer::factory()->pending()->create()],
     'suppliers' => ['suppliers', fn () => Supplier::factory()->pending()->create()],
-    'purchases' => ['purchases', fn () => Purchase::factory()->pending()->create()],
-    'sales' => ['sales', fn () => Sale::factory()->pending()->create()],
+    'purchases' => ['purchases', fn () => Purchase::factory()->pending()->create([
+        'debit_account_id' => ChartOfAccount::query()->where('account_number', '1170')->value('id'),
+        'credit_account_id' => ChartOfAccount::query()->where('account_number', '2110')->value('id'),
+    ])],
+    'sales' => ['sales', fn () => Sale::factory()->pending()->create([
+        'debit_account_id' => ChartOfAccount::query()->where('account_number', '1150')->value('id'),
+        'credit_account_id' => ChartOfAccount::query()->where('account_number', '4110')->value('id'),
+    ])],
     'ledger-accounts' => ['ledger-accounts', fn () => ChartOfAccount::factory()->pending()->create()],
     'work-orders' => ['work-orders', fn () => WorkOrder::factory()->pending()->create()],
 ]);
@@ -71,6 +77,7 @@ it('is forbidden without the approve permission', function () {
 });
 
 it('approves a record and records the approver', function (string $uri, Closure $make) {
+    $this->seed(ChartOfAccountSeeder::class);
     $actor = adminUser();
     $record = $make();
 

@@ -10,6 +10,7 @@ use App\Models\SalaryDetail;
 use App\Models\SalaryHistory;
 use App\Models\SalaryPayment;
 use App\Models\User;
+use Database\Seeders\ChartOfAccountSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -33,6 +34,7 @@ function payrollEmployee(array $attributes = [], array $work = []): Employee
 }
 
 beforeEach(function () {
+    $this->seed(ChartOfAccountSeeder::class);
     $this->actor = adminUser();
 });
 
@@ -249,7 +251,7 @@ describe('status workflow', function () {
             ->postJson("/api/hr/salary-histories/{$this->salary->id}/cancel", ['reason' => 'Wrong overtime'])
             ->assertOk();
 
-        expect(ledgerBalance('5210'))->toBe(0.0)->and(AccountTransaction::count())->toBe(0);
+        expect(ledgerBalance('5210'))->toBe(0.0)->and(activeEntryCount())->toBe(0);
     });
 
     it('filters paid and unpaid salaries and totals what is paid and due', function () {

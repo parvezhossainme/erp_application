@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\AccountTransaction;
 use App\Models\ChartOfAccount;
 use App\Models\Customer;
 use App\Models\CustomerTransaction;
@@ -37,6 +36,10 @@ function salePayload(int $customerId, array $overrides = []): array
         ],
     ], $overrides);
 }
+
+beforeEach(function () {
+    $this->seed(ChartOfAccountSeeder::class);
+});
 
 describe('index', function () {
     it('returns 401 when no token is provided', function () {
@@ -415,7 +418,7 @@ describe('chart of account posting', function () {
             ->assertJsonStructure(['data' => ['debit_account_id']]);
     });
 
-    it('rewrites its journal entry in place when the items change and removes it on delete', function () {
+    it('replaces its journal entry when the items change and removes it on delete', function () {
         $actor = adminUser();
         $saleId = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/sales', salePayload(Customer::factory()->create()->id))
@@ -431,13 +434,13 @@ describe('chart of account posting', function () {
 
         expect((float) $this->receivable->fresh()->balance)->toBe(100.0)
             ->and((float) $this->revenue->fresh()->balance)->toBe(100.0)
-            ->and(AccountTransaction::count())->toBe(1);
+            ->and(activeEntryCount())->toBe(1);
 
         $this->actingAs($actor, 'sanctum')->deleteJson("/api/sales/{$saleId}")->assertOk();
 
         expect((float) $this->receivable->fresh()->balance)->toBe(0.0)
             ->and((float) $this->revenue->fresh()->balance)->toBe(0.0)
-            ->and(AccountTransaction::count())->toBe(0);
+            ->and(activeEntryCount())->toBe(0);
     });
 
     it('deletes a sale that never posted a journal entry', function () {
