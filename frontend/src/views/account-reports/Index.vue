@@ -711,7 +711,7 @@ const rows = computed(() => (data.value ? report.value.rows(data.value) : []))
 const totalRow = computed(() => (data.value && report.value.totals ? report.value.totals(data.value) : null))
 const note = computed(() => (data.value && report.value.note ? report.value.note(data.value) : null))
 
-const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options')
+const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', { is_transaction: 1 })
 const { items: suppliers, fetchData: loadSuppliers } = useFetch('/api/suppliers/options')
 const { items: customers, fetchData: loadCustomers } = useFetch('/api/customers/options')
 const { items: products, fetchData: loadProducts } = useFetch('/api/products/options', { active_status: 1 })

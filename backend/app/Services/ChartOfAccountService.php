@@ -202,15 +202,16 @@ class ChartOfAccountService
      * - assets and expenses (normal debit): debit the account, credit Capital
      * - liabilities, equity and revenue (normal credit): debit Capital, credit the account
      *
-     * Skipped when the Capital account has not been seeded, or when the new
-     * account is Capital itself.
+     * Skipped when the Capital account has not been seeded, when the account
+     * is Capital itself, or when the account is not a transaction ledger
+     * account (mother/group accounts cannot hold entries).
      */
     private function postOpeningBalance(ChartOfAccount $account): void
     {
         $amount = (float) $account->opening_balance;
         $capital = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
 
-        if ($amount <= 0 || ! $capital || $capital->is($account)) {
+        if ($amount <= 0 || ! $capital || $capital->is($account) || ! $account->is_transaction) {
             return;
         }
 

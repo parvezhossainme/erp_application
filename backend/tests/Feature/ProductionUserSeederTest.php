@@ -7,15 +7,20 @@ use Database\Seeders\RoleSeeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
+function clearSeedEnvironment(): void
+{
+    foreach (['SUPER_ADMIN_EMAIL', 'SUPER_ADMIN_PASSWORD', 'SUPER_ADMIN_NAME', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'MD_NAME', 'MD_EMAIL', 'MD_PASSWORD', 'ACCOUNTS_OFFICER_NAME', 'ACCOUNTS_OFFICER_EMAIL', 'ACCOUNTS_OFFICER_PASSWORD', 'OPERATOR_ONE_NAME', 'OPERATOR_ONE_EMAIL', 'OPERATOR_ONE_PASSWORD', 'OPERATOR_TWO_NAME', 'OPERATOR_TWO_EMAIL', 'OPERATOR_TWO_PASSWORD', 'SEED_ROTATE_PASSWORDS'] as $key) {
+        putenv($key);
+        unset($_ENV[$key], $_SERVER[$key]);
+    }
+}
+
 beforeEach(function () {
+    clearSeedEnvironment();
     $this->seed([PermissionSeeder::class, RoleSeeder::class]);
 });
 
-afterEach(function () {
-    foreach (['SUPER_ADMIN_EMAIL', 'SUPER_ADMIN_PASSWORD', 'SUPER_ADMIN_NAME', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'MD_NAME', 'MD_EMAIL', 'MD_PASSWORD', 'ACCOUNTS_OFFICER_NAME', 'ACCOUNTS_OFFICER_EMAIL', 'ACCOUNTS_OFFICER_PASSWORD', 'OPERATOR_ONE_NAME', 'OPERATOR_ONE_EMAIL', 'OPERATOR_ONE_PASSWORD', 'OPERATOR_TWO_NAME', 'OPERATOR_TWO_EMAIL', 'OPERATOR_TWO_PASSWORD', 'SEED_ROTATE_PASSWORDS'] as $key) {
-        putenv($key);
-    }
-});
+afterEach(fn () => clearSeedEnvironment());
 
 function setSeedEnv(string $key, string $value): void
 {
@@ -26,6 +31,7 @@ function setSeedEnv(string $key, string $value): void
 
 function seedUserEnvironment(): void
 {
+    setSeedEnv('SEED_ROTATE_PASSWORDS', 'false');
     setSeedEnv('SUPER_ADMIN_EMAIL', 'owner@example.test');
     setSeedEnv('SUPER_ADMIN_PASSWORD', 'owner-strong-password');
     setSeedEnv('ADMIN_EMAIL', 'fahim@example.test');

@@ -75,7 +75,7 @@ it('posts customer opening balance, reposts it after edit and reverses it on del
     assertLedgerAuditClean();
 });
 
-it('posts supplier opening balance against the chosen account and reposts it after edit', function () {
+it('posts supplier opening balance against Owner Capital and reposts it after edit', function () {
     $id = $this->actingAs($this->actor, 'sanctum')
         ->postJson('/api/suppliers', ['name' => 'Vendor', 'supplier_type' => 'goods', 'opening_balance' => 700])
         ->assertCreated()
@@ -83,7 +83,7 @@ it('posts supplier opening balance against the chosen account and reposts it aft
 
     $supplier = Supplier::find($id);
     $this->actingAs($this->actor, 'sanctum')->postJson("/api/suppliers/{$id}/approve")->assertOk();
-    assertActiveEntryLines($supplier->refresh(), ['1000' => [700, 0], '2110' => [0, 700]]);
+    assertActiveEntryLines($supplier->refresh(), ['3110' => [700, 0], '2110' => [0, 700]]);
 
     $this->actingAs($this->actor, 'sanctum')
         ->putJson("/api/suppliers/{$id}", ['name' => 'Vendor Ltd'])
@@ -91,12 +91,13 @@ it('posts supplier opening balance against the chosen account and reposts it aft
     expect(ledgerBalance('2110'))->toBe(0.0);
 
     $this->actingAs($this->actor, 'sanctum')->postJson("/api/suppliers/{$id}/approve")->assertOk();
-    assertActiveEntryLines($supplier->refresh(), ['1000' => [700, 0], '2110' => [0, 700]]);
+    assertActiveEntryLines($supplier->refresh(), ['3110' => [700, 0], '2110' => [0, 700]]);
     expect(ledgerBalance('2110'))->toBe(-700.0);
 
     $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/suppliers/{$id}")->assertOk();
-    expect(ledgerBalance('1000'))->toBe(0.0)
-        ->and(ledgerBalance('2110'))->toBe(0.0);
+    expect(ledgerBalance('3110'))->toBe(0.0)
+        ->and(ledgerBalance('2110'))->toBe(0.0)
+        ->and(ledgerBalance('1000'))->toBe(0.0);
     assertLedgerAuditClean();
 });
 

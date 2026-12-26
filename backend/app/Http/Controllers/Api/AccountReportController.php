@@ -23,7 +23,7 @@ class AccountReportController extends Controller
     public function generalLedger(Request $request): JsonResponse
     {
         $request->validate([
-            'account_id' => ['required', Rule::exists('chart_of_accounts', 'id')],
+            'account_id' => ['required', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true)],
             'from_date' => ['required', 'date'],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
         ]);
@@ -239,7 +239,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'account_ids' => ['nullable', 'array'],
-            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')],
+            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true)],
         ]);
 
         return ApiResponse::success($this->reportService->cashTransactions(
@@ -253,7 +253,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'account_ids' => ['nullable', 'array'],
-            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')],
+            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true)],
         ]);
 
         return ApiResponse::success($this->reportService->expenseDetails(
@@ -420,7 +420,9 @@ class AccountReportController extends Controller
      */
     private function cashOrBankAccountRule(): Exists
     {
-        return Rule::exists('chart_of_accounts', 'id')->where('account_type_id', AccountType::ASSET);
+        return Rule::exists('chart_of_accounts', 'id')
+            ->where('account_type_id', AccountType::ASSET)
+            ->where('is_transaction', true);
     }
 
     /**

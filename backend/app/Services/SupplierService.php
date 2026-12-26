@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AccountType;
 use App\Models\Supplier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -145,14 +144,14 @@ class SupplierService
     /**
      * A positive opening balance is posted to the general ledger: credit
      * Accounts Payable and debit the account chosen for it (e.g. an expense
-     * account for a service supplier), or, as in the payroll module, the
-     * Assets group account when none was chosen. Skipped when those accounts
-     * have not been seeded.
+     * account for a service supplier), or Owner Capital (3110) when none was
+     * chosen, so the debit never lands on a group/mother account. Skipped when
+     * those accounts have not been seeded.
      */
     private function postOpeningBalance(Supplier $supplier): void
     {
         $amount = (float) $supplier->opening_balance;
-        $debitAccount = $supplier->openingBalanceAccount ?? $this->ledgerPostingService->rootAccount(AccountType::ASSET);
+        $debitAccount = $supplier->openingBalanceAccount ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
         $payable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
 
         if ($amount <= 0 || ! $debitAccount || ! $payable) {

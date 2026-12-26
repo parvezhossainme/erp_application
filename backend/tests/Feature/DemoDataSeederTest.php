@@ -38,4 +38,12 @@ it('seeds demo data for every accounting module and can be run twice', function 
         ->and(AccountTransaction::query()->whereMorphedTo('source', Purchase::first())->exists())->toBeTrue()
         ->and(AccountTransaction::query()->whereMorphedTo('source', FundTransfer::first())->exists())->toBeTrue()
         ->and(AccountTransaction::query()->whereMorphedTo('source', IncomeExpenseTransaction::first())->exists())->toBeTrue();
+
+    expect(ledgerBalance('1150'))->not->toBe(0.0)
+        ->and(ledgerBalance('2110'))->not->toBe(0.0)
+        ->and(ledgerBalance('1170'))->not->toBe(0.0)
+        ->and(ledgerBalance('4110'))->not->toBe(0.0);
+
+    assertTrialBalanceBalanced();
+    assertLedgerAuditClean();
 });

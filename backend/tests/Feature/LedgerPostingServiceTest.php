@@ -79,18 +79,19 @@ it('cancels a record\'s entries with mirror-image reversal entries, only once', 
         ->and($this->ledger->entryFor($supplier)->id)->toBe($original->id);
 });
 
-it('posts a supplier opening balance against the Assets group account', function () {
+it('posts a supplier opening balance against Owner Capital', function () {
     $suppliers = app(SupplierService::class);
     $supplier = $suppliers->create(['name' => 'Opening Supplier', 'opening_balance' => 700]);
     $suppliers->approve($supplier);
 
     $entry = $this->ledger->entryFor($supplier);
-    $assets = ChartOfAccount::query()->where('account_number', '1000')->first();
+    $capital = ChartOfAccount::query()->where('account_number', '3110')->first();
     $payable = ChartOfAccount::query()->where('account_number', '2110')->first();
 
     expect($entry->general_particular)->toBe('initialize supplier account')
-        ->and($assets->balance)->toBe(700.0)
-        ->and($payable->balance)->toBe(700.0);
+        ->and($capital->balance)->toBe(-700.0)
+        ->and($payable->balance)->toBe(700.0)
+        ->and(ChartOfAccount::query()->where('account_number', '1000')->first()->balance)->toBe(0.0);
 });
 
 it('refuses negative amounts and lines that are both a debit and a credit', function (array $lines) {

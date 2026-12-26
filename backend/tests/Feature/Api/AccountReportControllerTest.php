@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\LedgerPostingService;
 use Database\Seeders\ChartOfAccountSeeder;
-use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
@@ -30,7 +29,7 @@ beforeEach(function () {
     $this->actor = adminUser();
 });
 
-afterEach(fn () => Carbon::setTestNow());
+afterEach(fn () => $this->travelBack());
 
 /**
  * Posts an income or expense entry through the API.
@@ -56,6 +55,28 @@ describe('access', function () {
         $this->actingAs(User::factory()->create(), 'sanctum')
             ->getJson('/api/accounting/reports/dashboard-details?card=sales')
             ->assertStatus(403);
+    });
+});
+
+describe('group accounts', function () {
+    it('rejects mother/group accounts as report accounts', function () {
+        $group = ChartOfAccount::query()->where('account_number', '1000')->firstOrFail();
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson("/api/accounting/reports/general-ledger?account_id={$group->id}&from_date=2026-01-01&to_date=2026-01-31")
+            ->assertStatus(422);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson("/api/accounting/reports/bank-reconciliation?account_id={$group->id}&to_date=2026-01-31")
+            ->assertStatus(422);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/cash-transactions?account_ids[]='.$group->id)
+            ->assertStatus(422);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/expense-details?account_ids[]='.$group->id)
+            ->assertStatus(422);
     });
 });
 
@@ -359,7 +380,7 @@ describe('dashboard', function () {
     });
 
     it('summarizes expenses, collections, and work orders for today, month, and year', function () {
-        Carbon::setTestNow(Carbon::create(2026, 6, 15, 12));
+        $this->travelTo('2026-06-15 12:00:00');
 
         IncomeExpenseTransaction::factory()->create([
             'amount' => 120,

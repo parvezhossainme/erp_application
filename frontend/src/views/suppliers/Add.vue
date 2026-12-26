@@ -110,7 +110,7 @@
                                         <select id="opening_balance_account_id" class="form-select"
                                             v-model="form.opening_balance_account_id"
                                             :required="form.supplier_type === 'service'">
-                                            <option value="">{{ $t('Assets (default)') }}</option>
+                                            <option value="">{{ $t('Owner Capital (default)') }}</option>
                                             <optgroup v-for="group in accountGroups" :key="group.type" :label="$t(group.type)">
                                                 <option v-for="account in group.accounts" :key="account.id" :value="account.id">
                                                     {{ account.account_number }} - {{ account.name }}
@@ -118,7 +118,7 @@
                                             </optgroup>
                                         </select>
                                         <div v-if="errors.opening_balance_account_id" class="error-msg">{{ errors.opening_balance_account_id }}</div>
-                                        <small class="text-muted">{{ $t('Credited to Accounts Payable; for a service supplier choose the expense account.') }}</small>
+                                        <small class="text-muted">{{ $t('Credited to Accounts Payable; defaults to Owner Capital, or choose the expense account for a service supplier.') }}</small>
                                     </div>
                                 </div>
 

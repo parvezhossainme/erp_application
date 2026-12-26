@@ -484,6 +484,17 @@ describe('approval lifecycle', function () {
         assertLedgerAuditClean();
     });
 
+    it('does not post an opening balance for a group account', function () {
+        $group = ChartOfAccount::factory()->asset()->group()->pending()->create(['opening_balance' => 500]);
+        $actor = adminUser();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$group->id}/approve")
+            ->assertOk();
+
+        expect(AccountTransaction::query()->whereMorphedTo('source', $group->fresh())->exists())->toBeFalse();
+    });
+
     it('requires the approve permission to approve an account', function () {
         $account = ChartOfAccount::factory()->pending()->create();
         $actor = User::factory()->create();

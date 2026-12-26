@@ -184,7 +184,7 @@ describe('store', function () {
 });
 
 describe('service supplier', function () {
-    it('debits the chosen account for the opening balance instead of Assets', function () {
+    it('debits the chosen account for the opening balance instead of Owner Capital', function () {
         $this->seed(ChartOfAccountSeeder::class);
         $payable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->first();
         $expense = ChartOfAccount::where('account_number', '5220')->first();
@@ -203,7 +203,7 @@ describe('service supplier', function () {
 
         expect($expense->balance)->toBe(2000.0)
             ->and($payable->balance)->toBe(2000.0)
-            ->and(ChartOfAccount::where('account_number', '1000')->first()->balance)->toBe(0.0);
+            ->and(ChartOfAccount::where('account_number', '3110')->first()->balance)->toBe(0.0);
     });
 
     it('requires an opening balance account for a service supplier with an opening balance', function () {
@@ -298,6 +298,7 @@ describe('destroy', function () {
         $entries = AccountTransaction::query()->whereMorphedTo('source', $supplier)->with('details')->get();
 
         expect($payable->balance)->toBe(0.0)
+            ->and(ChartOfAccount::where('account_number', '3110')->first()->balance)->toBe(0.0)
             ->and(ChartOfAccount::where('account_number', '1000')->first()->balance)->toBe(0.0)
             ->and($entries)->toHaveCount(2)
             ->and($entries->last()->reversal_of_id)->toBe($entries->first()->id)
