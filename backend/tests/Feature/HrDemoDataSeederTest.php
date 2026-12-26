@@ -31,6 +31,6 @@ it('seeds employees, work records and payroll at every stage, and can be run twi
         // (45,000 basic, paid for 25 of 26 working days after one absence).
         ->and((float) SalaryHistory::whereRelation('employee', 'employee_code', 'EMP-1001')->whereDate('salary_month', '2026-06-01')->value('basic_salary'))->toBe(43269.23)
         ->and((float) SalaryHistory::whereRelation('employee', 'employee_code', 'EMP-1001')->whereDate('salary_month', '2026-08-01')->value('basic_salary'))->toBe(50000.0)
-        ->and(ChartOfAccount::where('account_number', '1010')->first()->balance)->toBe(round(2000000 - (float) SalaryPayment::sum('amount'), 2))
-        ->and(ChartOfAccount::where('account_number', '3010')->first()->balance)->toBe(2000000.0);
+        ->and(ChartOfAccount::where('account_number', '1110')->first()->balance)->toBe(round(2000000 - (float) SalaryPayment::sum('amount'), 2))
+        ->and(ChartOfAccount::where('account_number', '3110')->first()->balance)->toBe(2000000.0);
 });

@@ -237,7 +237,7 @@ const { items: creditAccounts, fetchData: loadCreditAccounts } = useFetch('/api/
 })
 
 // Accounts Payable, as seeded by the backend; the default debit side of a bill payment.
-const ACCOUNTS_PAYABLE_NUMBER = '2010'
+const ACCOUNTS_PAYABLE_NUMBER = '2110'
 
 // The debit side can be any open transaction account other than the credit account.
 const { items: debitAccounts, fetchData: loadDebitAccounts } = useFetch('/api/ledger-accounts/options', {

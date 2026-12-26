@@ -95,7 +95,7 @@ function cashInHandAccountId(): int
 {
     (new ChartOfAccountSeeder)->run();
 
-    return ChartOfAccount::query()->where('account_number', '1010')->value('id');
+    return ChartOfAccount::query()->where('account_number', '1110')->value('id');
 }
 
 /**

@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(ChartOfAccountSeeder::class);
-    $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-    $this->bank = ChartOfAccount::query()->where('account_number', '1020')->first();
+    $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+    $this->bank = ChartOfAccount::query()->where('account_number', '1130')->first();
 });
 
 it('passes a journal written through the posting service', function () {

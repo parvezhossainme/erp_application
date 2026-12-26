@@ -22,10 +22,10 @@ use Spatie\Permission\Models\Permission;
 beforeEach(function () {
     $this->seed(ChartOfAccountSeeder::class);
 
-    $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-    $this->bank = ChartOfAccount::query()->where('account_number', '1020')->first();
-    $this->rent = ChartOfAccount::query()->where('account_number', '5030')->first();
-    $this->revenue = ChartOfAccount::query()->where('account_number', '4010')->first();
+    $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+    $this->bank = ChartOfAccount::query()->where('account_number', '1130')->first();
+    $this->rent = ChartOfAccount::query()->where('account_number', '5220')->first();
+    $this->revenue = ChartOfAccount::query()->where('account_number', '4110')->first();
     $this->actor = adminUser();
 });
 
@@ -100,10 +100,10 @@ describe('trial balance', function () {
 
         $rows = collect($response->json('data.accounts'))->keyBy('account_no');
 
-        expect($rows['1010']['debit'])->toEqual(1000)
-            ->and($rows['1020']['credit'])->toEqual(400)
-            ->and($rows['4010']['credit'])->toEqual(1000)
-            ->and($rows['5030']['debit'])->toEqual(400);
+        expect($rows['1110']['debit'])->toEqual(1000)
+            ->and($rows['1130']['credit'])->toEqual(400)
+            ->and($rows['4110']['credit'])->toEqual(1000)
+            ->and($rows['5220']['debit'])->toEqual(400);
     });
 
     it('splits a period into opening, movement and closing balances', function () {
@@ -114,7 +114,7 @@ describe('trial balance', function () {
             ->getJson('/api/accounting/reports/trial-balance?from_date=2026-02-01&to_date=2026-02-28&report_type=as_of_period')
             ->assertOk();
 
-        $cash = collect($response->json('data.accounts'))->firstWhere('account_no', '1010');
+        $cash = collect($response->json('data.accounts'))->firstWhere('account_no', '1110');
 
         expect($cash['opening_debit'])->toEqual(1000)
             ->and($cash['credit'])->toEqual(250)
@@ -137,9 +137,9 @@ describe('ledger balances', function () {
         $rows = collect($response->json('data.accounts'))->keyBy('account_no');
 
         // Cash nets to zero and Bank has nothing until February, so neither is listed.
-        expect($rows->keys()->sort()->values()->all())->toEqual(['4010', '5030'])
-            ->and($rows['4010']['balance_type'])->toBe('Cr')
-            ->and($rows['5030']['debit'])->toEqual(1000);
+        expect($rows->keys()->sort()->values()->all())->toEqual(['4110', '5220'])
+            ->and($rows['4110']['balance_type'])->toBe('Cr')
+            ->and($rows['5220']['debit'])->toEqual(1000);
     });
 
     it('filters by account type', function () {
@@ -149,7 +149,7 @@ describe('ledger balances', function () {
             ->getJson('/api/accounting/reports/ledger-balances?account_type_id='.AccountType::EXPENSE)
             ->assertOk();
 
-        expect(collect($response->json('data.accounts'))->pluck('account_no')->all())->toEqual(['5030']);
+        expect(collect($response->json('data.accounts'))->pluck('account_no')->all())->toEqual(['5220']);
     });
 });
 
@@ -169,8 +169,8 @@ describe('profit and loss', function () {
 
     it('takes product purchases into Inventory as the cost of goods sold, less the closing stock', function () {
         postIncomeExpense($this->actor, 'income', $this->revenue, $this->cash, 200, '2026-01-10');
-        $inventory = ChartOfAccount::query()->where('account_number', '1040')->first();
-        $payable = ChartOfAccount::query()->where('account_number', '2010')->first();
+        $inventory = ChartOfAccount::query()->where('account_number', '1170')->first();
+        $payable = ChartOfAccount::query()->where('account_number', '2110')->first();
         $this->actingAs($this->actor);
         app(LedgerPostingService::class)->post($inventory, ['date' => '2026-01-12'], [
             ['account_id' => $inventory->id, 'debit' => 150],
@@ -213,7 +213,7 @@ describe('balance sheet', function () {
             ->assertJsonPath('data.total_equity', 500)
             ->assertJsonPath('data.is_balanced', true);
 
-        expect(ChartOfAccount::query()->where('account_number', '1030')->first()->balance)->toBe(500.0)
+        expect(ChartOfAccount::query()->where('account_number', '1150')->first()->balance)->toBe(500.0)
             ->and(Customer::query()->where('name', 'Opening Customer')->first()->current_balance)->toEqual(500.0);
     });
 
@@ -268,9 +268,9 @@ describe('balance sheet', function () {
             ->assertJsonPath('data.current_period_profit', 100)
             ->assertJsonPath('data.is_balanced', true)
             ->assertJsonCount(2, 'data.assets')
-            ->assertJsonPath('data.assets.0.account_no', '1010')
+            ->assertJsonPath('data.assets.0.account_no', '1110')
             ->assertJsonPath('data.assets.0.amount', 40)
-            ->assertJsonPath('data.assets.1.account_no', '1020')
+            ->assertJsonPath('data.assets.1.account_no', '1130')
             ->assertJsonPath('data.assets.1.amount', 100)
             ->assertJsonPath('data.liabilities.0.account_id', $payable->id)
             ->assertJsonPath('data.liabilities.0.amount', 40)
@@ -579,7 +579,7 @@ describe('payment history', function () {
 
 describe('purchase and sales reports', function () {
     it('lists purchases by credit account with VAT and net totals', function () {
-        $payable = ChartOfAccount::query()->where('account_number', '2010')->first();
+        $payable = ChartOfAccount::query()->where('account_number', '2110')->first();
         Purchase::factory()->withTotal(110, 10)->create(['credit_account_id' => $payable->id, 'purchase_date' => '2026-04-02']);
         Purchase::factory()->withTotal(55, 5)->create(['credit_account_id' => $payable->id, 'purchase_date' => '2026-04-20']);
         Purchase::factory()->create(['credit_account_id' => $this->cash->id, 'purchase_date' => '2026-04-03']);

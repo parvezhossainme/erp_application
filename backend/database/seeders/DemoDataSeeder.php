@@ -54,8 +54,8 @@ class DemoDataSeeder extends Seeder
             $customers = $this->seedCustomers();
             $suppliers = $this->seedSuppliers();
 
-            $cash = $this->account('1010');
-            $bank = $this->account('1020');
+            $cash = $this->account('1110');
+            $bank = $this->account('1130');
 
             $this->seedSales($customers, $products, $cash);
             $this->seedPurchases($suppliers, $products, $cash);
@@ -75,7 +75,7 @@ class DemoDataSeeder extends Seeder
             $fundTransferService->approve($transfer);
 
             $incomeExpenseService = app(IncomeExpenseTransactionService::class);
-            foreach ([['5040', 1200, 'Electricity bill'], ['5050', 450, 'Office stationery'], ['5070', 800, 'Truck rent']] as $index => [$accountNumber, $amount, $description]) {
+            foreach ([['5230', 1200, 'Electricity bill'], ['5240', 450, 'Office stationery'], ['5260', 800, 'Truck rent']] as $index => [$accountNumber, $amount, $description]) {
                 $transaction = $incomeExpenseService->create([
                     'type' => 'expense',
                     'income_expense_account_id' => $this->account($accountNumber),

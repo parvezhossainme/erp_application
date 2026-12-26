@@ -12,8 +12,8 @@ use Illuminate\Validation\ValidationException;
 beforeEach(function () {
     $this->seed(ChartOfAccountSeeder::class);
 
-    $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-    $this->bank = ChartOfAccount::query()->where('account_number', '1020')->first();
+    $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+    $this->bank = ChartOfAccount::query()->where('account_number', '1130')->first();
     $this->ledger = app(LedgerPostingService::class);
 });
 
@@ -86,7 +86,7 @@ it('posts a supplier opening balance against the Assets group account', function
 
     $entry = $this->ledger->entryFor($supplier);
     $assets = ChartOfAccount::query()->where('account_number', '1000')->first();
-    $payable = ChartOfAccount::query()->where('account_number', '2010')->first();
+    $payable = ChartOfAccount::query()->where('account_number', '2110')->first();
 
     expect($entry->general_particular)->toBe('initialize supplier account')
         ->and($assets->balance)->toBe(700.0)

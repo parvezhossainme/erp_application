@@ -12,10 +12,10 @@ use Illuminate\Support\Facades\Storage;
 beforeEach(function () {
     $this->seed(ChartOfAccountSeeder::class);
 
-    $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-    $this->payable = ChartOfAccount::query()->where('account_number', '2010')->first();
-    // As in the payroll module, bank charges are debited to Purchase.
-    $this->bankCharges = ChartOfAccount::query()->where('account_number', '5010')->first();
+    $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+    $this->payable = ChartOfAccount::query()->where('account_number', '2110')->first();
+    // Bank charges are posted to the dedicated Bank Charges expense account.
+    $this->bankCharges = ChartOfAccount::query()->where('account_number', '5310')->first();
 });
 
 /**
@@ -96,7 +96,7 @@ describe('store', function () {
 
     it('debits the chosen account instead of Accounts Payable', function () {
         $supplier = Supplier::factory()->create(['opening_balance' => 3000]);
-        $serviceExpense = ChartOfAccount::query()->where('account_number', '5020')->first();
+        $serviceExpense = ChartOfAccount::query()->where('account_number', '5210')->first();
 
         $this->actingAs(adminUser(), 'sanctum')
             ->postJson('/api/accounting/purchase/payment/store', billPaymentPayload($supplier, $this->cash, [
@@ -131,7 +131,7 @@ describe('store', function () {
 
     it('rejects a debit account other than Accounts Payable for a purchase invoice', function () {
         $purchase = Purchase::factory()->withTotal(1500)->create();
-        $expense = ChartOfAccount::query()->where('account_number', '5020')->first();
+        $expense = ChartOfAccount::query()->where('account_number', '5210')->first();
 
         $this->actingAs(adminUser(), 'sanctum')
             ->postJson('/api/accounting/purchase/payment/store', billPaymentPayload($purchase->supplier, $this->cash, [
@@ -191,7 +191,7 @@ describe('store', function () {
             ->postJson('/api/accounting/purchase/payment/store', billPaymentPayload(Supplier::factory()->create(), $account))
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['payment_account_id']]);
-    })->with(['expense account' => '5010', 'group account' => '1000']);
+    })->with(['expense account' => '5120', 'group account' => '1000']);
 
     it('rejects a future payment date', function () {
         $this->actingAs(adminUser(), 'sanctum')

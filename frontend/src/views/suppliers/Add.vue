@@ -184,7 +184,7 @@ const { form, errors, isSubmitting, submit } = useStoreForm({
 })
 
 // Accounts Payable is always the credit side, so it is not offered as the debit side.
-const ACCOUNTS_PAYABLE_NUMBER = '2010'
+const ACCOUNTS_PAYABLE_NUMBER = '2110'
 
 const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', {
     approved: 1,

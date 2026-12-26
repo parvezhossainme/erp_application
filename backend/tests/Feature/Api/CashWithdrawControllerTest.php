@@ -10,8 +10,8 @@ use Database\Seeders\ChartOfAccountSeeder;
 beforeEach(function () {
     $this->seed(ChartOfAccountSeeder::class);
 
-    $this->pettyCash = ChartOfAccount::query()->where('account_number', '1010')->first();
-    $this->bank = ChartOfAccount::query()->where('account_number', '1020')->first();
+    $this->pettyCash = ChartOfAccount::query()->where('account_number', '1110')->first();
+    $this->bank = ChartOfAccount::query()->where('account_number', '1130')->first();
     $this->employee = Employee::factory()->create();
 });
 

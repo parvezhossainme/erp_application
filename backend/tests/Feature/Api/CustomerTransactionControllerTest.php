@@ -105,9 +105,9 @@ describe('payment received', function () {
     beforeEach(function () {
         $this->seed(ChartOfAccountSeeder::class);
 
-        $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-        $this->receivable = ChartOfAccount::query()->where('account_number', '1030')->first();
-        $this->revenue = ChartOfAccount::query()->where('account_number', '4010')->first();
+        $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+        $this->receivable = ChartOfAccount::query()->where('account_number', '1150')->first();
+        $this->revenue = ChartOfAccount::query()->where('account_number', '4110')->first();
     });
 
     it('debits the cash account and credits Accounts Receivable', function () {

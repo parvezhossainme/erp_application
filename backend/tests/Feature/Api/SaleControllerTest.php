@@ -20,7 +20,7 @@ function saleCashAccountId(): int
 {
     (new ChartOfAccountSeeder)->run();
 
-    return ChartOfAccount::query()->where('account_number', '1010')->value('id');
+    return ChartOfAccount::query()->where('account_number', '1110')->value('id');
 }
 
 function salePayload(int $customerId, array $overrides = []): array
@@ -366,9 +366,9 @@ describe('chart of account posting', function () {
     beforeEach(function () {
         $this->seed(ChartOfAccountSeeder::class);
 
-        $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-        $this->receivable = ChartOfAccount::query()->where('account_number', '1030')->first();
-        $this->revenue = ChartOfAccount::query()->where('account_number', '4010')->first();
+        $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+        $this->receivable = ChartOfAccount::query()->where('account_number', '1150')->first();
+        $this->revenue = ChartOfAccount::query()->where('account_number', '4110')->first();
     });
 
     it('debits Accounts Receivable and credits Sales Revenue with the net total', function () {
@@ -391,7 +391,7 @@ describe('chart of account posting', function () {
     });
 
     it('posts to the debit and credit accounts chosen on the sale', function () {
-        $serviceIncome = ChartOfAccount::query()->where('account_number', '4020')->first();
+        $serviceIncome = ChartOfAccount::query()->where('account_number', '4120')->first();
 
         $this->actingAs(adminUser(), 'sanctum')
             ->postJson('/api/sales', salePayload(Customer::factory()->create()->id, [

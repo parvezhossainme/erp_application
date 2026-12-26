@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\Storage;
 beforeEach(function () {
     $this->seed(ChartOfAccountSeeder::class);
 
-    $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-    $this->bank = ChartOfAccount::query()->where('account_number', '1020')->first();
-    // As in the payroll module, bank charges are debited to Purchase.
-    $this->bankCharges = ChartOfAccount::query()->where('account_number', '5010')->first();
+    $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+    $this->bank = ChartOfAccount::query()->where('account_number', '1130')->first();
+    // Bank charges are posted to the dedicated Bank Charges expense account.
+    $this->bankCharges = ChartOfAccount::query()->where('account_number', '5310')->first();
 });
 
 /**
@@ -107,9 +107,9 @@ describe('store', function () {
         $this->assertDatabaseHas('account_transaction_details', ['chart_of_account_id' => $sender->id, 'credit' => 1000, 'debit' => 0]);
         $this->assertDatabaseHas('account_transaction_details', ['chart_of_account_id' => $receiver->id, 'debit' => 1000, 'credit' => 0]);
     })->with([
-        'expense to expense' => ['5010', '5020'],
-        'liability to expense' => ['2010', '5020'],
-        'expense to liability' => ['5020', '2030'],
+        'expense to expense' => ['5120', '5210'],
+        'liability to expense' => ['2110', '5210'],
+        'expense to liability' => ['5210', '2120'],
     ]);
 
     it('rejects accounts that are not open transaction accounts', function (string $field, string $accountNumber) {

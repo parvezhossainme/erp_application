@@ -263,7 +263,7 @@ class HrDemoDataSeeder extends Seeder
     private function postOpeningCash(CarbonImmutable $date): void
     {
         $ledgerPostingService = app(LedgerPostingService::class);
-        $cash = $ledgerPostingService->predefinedAccount('1010');
+        $cash = $ledgerPostingService->predefinedAccount(LedgerPostingService::CASH_NUMBER);
         $capital = $ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
 
         if (! $cash || ! $capital) {
@@ -288,10 +288,10 @@ class HrDemoDataSeeder extends Seeder
      */
     private function cashInHandAccountId(): int
     {
-        if (! ChartOfAccount::query()->where('account_number', '1010')->exists()) {
+        if (! ChartOfAccount::query()->where('account_number', LedgerPostingService::CASH_NUMBER)->exists()) {
             (new ChartOfAccountSeeder)->run();
         }
 
-        return ChartOfAccount::query()->where('account_number', '1010')->value('id');
+        return ChartOfAccount::query()->where('account_number', LedgerPostingService::CASH_NUMBER)->value('id');
     }
 }

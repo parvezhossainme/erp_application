@@ -195,9 +195,9 @@ describe('status workflow', function () {
         $accrual = AccountTransaction::query()->whereMorphedTo('source', $this->salary)->sole();
         expect($accrual->date->toDateString())->toBe('2026-01-31')
             ->and((float) $accrual->total_amount)->toBe(44000.0)
-            ->and(ledgerBalance('5020'))->toBe(44000.0)
-            ->and(ledgerBalance('1080'))->toBe(-4000.0)
-            ->and(ledgerBalance('2030'))->toBe(-40000.0);
+            ->and(ledgerBalance('5210'))->toBe(44000.0)
+            ->and(ledgerBalance('1191'))->toBe(-4000.0)
+            ->and(ledgerBalance('2120'))->toBe(-40000.0);
 
         $this->actingAs($this->actor, 'sanctum')
             ->postJson('/api/hr/salary-histories/pay', ['ids' => [$this->salary->id], 'payment_account_id' => $this->cashAccountId, 'payment_date' => '2026-02-01'])
@@ -206,9 +206,9 @@ describe('status workflow', function () {
         $payment = SalaryPayment::sole();
         expect((float) $payment->amount)->toBe(40000.0)
             ->and($payment->payment_account_id)->toBe($this->cashAccountId)
-            ->and(ledgerBalance('2030'))->toBe(0.0)
-            ->and(ledgerBalance('1010'))->toBe(-40000.0)
-            ->and(ledgerBalance('5020'))->toBe(44000.0)
+            ->and(ledgerBalance('2120'))->toBe(0.0)
+            ->and(ledgerBalance('1110'))->toBe(-40000.0)
+            ->and(ledgerBalance('5210'))->toBe(44000.0)
             ->and($this->salary->fresh()->status)->toBe('Paid');
     });
 
@@ -230,7 +230,7 @@ describe('status workflow', function () {
             ->assertUnprocessable();
 
         $pay(14000)->assertCreated()->assertJsonPath('data.status', 'Paid')->assertJsonPath('data.due_amount', 0);
-        expect(ledgerBalance('2030'))->toBe(0.0)->and(ledgerBalance('1010'))->toBe(-44000.0);
+        expect(ledgerBalance('2120'))->toBe(0.0)->and(ledgerBalance('1110'))->toBe(-44000.0);
 
         $this->actingAs($this->actor, 'sanctum')
             ->deleteJson('/api/hr/salary-payments/'.SalaryPayment::latest('id')->first()->id)
@@ -238,18 +238,18 @@ describe('status workflow', function () {
             ->assertJsonPath('data.status', 'Partially Paid')
             ->assertJsonPath('data.due_amount', 14000);
 
-        expect(ledgerBalance('2030'))->toBe(-14000.0)->and($this->salary->fresh()->paid_by)->toBeNull();
+        expect(ledgerBalance('2120'))->toBe(-14000.0)->and($this->salary->fresh()->paid_by)->toBeNull();
     });
 
     it('reverses the booked salary when an approved salary is cancelled', function () {
         $this->actingAs($this->actor, 'sanctum')->postJson('/api/hr/salary-histories/approve', ['ids' => [$this->salary->id]]);
-        expect(ledgerBalance('5020'))->toBe(44000.0);
+        expect(ledgerBalance('5210'))->toBe(44000.0);
 
         $this->actingAs($this->actor, 'sanctum')
             ->postJson("/api/hr/salary-histories/{$this->salary->id}/cancel", ['reason' => 'Wrong overtime'])
             ->assertOk();
 
-        expect(ledgerBalance('5020'))->toBe(0.0)->and(AccountTransaction::count())->toBe(0);
+        expect(ledgerBalance('5210'))->toBe(0.0)->and(AccountTransaction::count())->toBe(0);
     });
 
     it('filters paid and unpaid salaries and totals what is paid and due', function () {

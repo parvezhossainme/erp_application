@@ -291,7 +291,7 @@ describe('update', function () {
 describe('payment tracking', function () {
     beforeEach(function () {
         (new ChartOfAccountSeeder)->run();
-        $this->cashAccountId = ChartOfAccount::query()->where('account_number', '1010')->value('id');
+        $this->cashAccountId = ChartOfAccount::query()->where('account_number', '1110')->value('id');
         $this->actor = adminUser();
         $this->workOrder = WorkOrder::factory()->create(['total_amount' => 1000]);
     });

@@ -250,7 +250,7 @@ describe('update', function () {
         approvePending();
 
         $this->seed(ChartOfAccountSeeder::class);
-        $cash = ChartOfAccount::query()->where('account_number', '1010')->first();
+        $cash = ChartOfAccount::query()->where('account_number', '1110')->first();
 
         // net_total is 88; pay 50 of it.
         $this->actingAs($actor, 'sanctum')
@@ -272,7 +272,7 @@ describe('update', function () {
 describe('payments', function () {
     beforeEach(function () {
         $this->seed(ChartOfAccountSeeder::class);
-        $this->cash = ChartOfAccount::query()->where('account_number', '1010')->first();
+        $this->cash = ChartOfAccount::query()->where('account_number', '1110')->first();
     });
 
     it('rejects a payment that exceeds the due amount', function () {
@@ -349,7 +349,7 @@ describe('payments', function () {
             ->postJson('/api/purchases', purchasePayload(Supplier::factory()->create()->id))
             ->json('data');
         approvePending();
-        $expenseAccount = ChartOfAccount::query()->where('account_number', '5010')->first();
+        $expenseAccount = ChartOfAccount::query()->where('account_number', '5120')->first();
 
         $this->actingAs($actor, 'sanctum')
             ->postJson("/api/purchases/{$purchase['id']}/payments", ['amount' => 10, 'payment_date' => now()->toDateString()])
@@ -365,8 +365,8 @@ describe('payments', function () {
     it('keeps a non-asset purchase in Purchase after recording a payment', function () {
         $actor = adminUser();
         $supplier = Supplier::factory()->create(['opening_balance' => 0]);
-        $inventory = ChartOfAccount::query()->where('account_number', '1040')->first();
-        $purchaseAccount = ChartOfAccount::query()->where('account_number', '5010')->first();
+        $inventory = ChartOfAccount::query()->where('account_number', '1170')->first();
+        $purchaseAccount = ChartOfAccount::query()->where('account_number', '5120')->first();
 
         $purchase = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/purchases', purchasePayload($supplier->id, ['purchase_type' => 'non_asset_item']))
@@ -392,7 +392,7 @@ describe('payments', function () {
             ->postJson('/api/purchases', purchasePayload(Supplier::factory()->create()->id))
             ->json('data');
         approvePending();
-        $payable = ChartOfAccount::query()->where('account_number', '2010')->first();
+        $payable = ChartOfAccount::query()->where('account_number', '2110')->first();
 
         // net_total is 88, credited to Accounts Payable when the purchase was saved.
         $this->actingAs($actor, 'sanctum')
@@ -436,9 +436,9 @@ describe('chart of account posting', function () {
     beforeEach(function () {
         $this->seed(ChartOfAccountSeeder::class);
 
-        $this->inventory = ChartOfAccount::query()->where('account_number', '1040')->first();
-        $this->purchaseAccount = ChartOfAccount::query()->where('account_number', '5010')->first();
-        $this->payable = ChartOfAccount::query()->where('account_number', '2010')->first();
+        $this->inventory = ChartOfAccount::query()->where('account_number', '1170')->first();
+        $this->purchaseAccount = ChartOfAccount::query()->where('account_number', '5120')->first();
+        $this->payable = ChartOfAccount::query()->where('account_number', '2110')->first();
     });
 
     it('debits Inventory/Stock for an asset item purchase and credits Accounts Payable with the net total', function () {
@@ -527,7 +527,7 @@ describe('chart of account posting', function () {
     it('keeps an explicitly supplied debit account when the purchase type changes', function () {
         $actor = adminUser();
         $supplier = Supplier::factory()->create();
-        $repairs = ChartOfAccount::query()->where('account_number', '5060')->first();
+        $repairs = ChartOfAccount::query()->where('account_number', '5250')->first();
 
         $purchaseId = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/purchases', purchasePayload($supplier->id))
@@ -549,8 +549,8 @@ describe('chart of account posting', function () {
     });
 
     it('posts to the debit and credit accounts chosen on the purchase', function () {
-        $cash = ChartOfAccount::query()->where('account_number', '1010')->first();
-        $repairs = ChartOfAccount::query()->where('account_number', '5060')->first();
+        $cash = ChartOfAccount::query()->where('account_number', '1110')->first();
+        $repairs = ChartOfAccount::query()->where('account_number', '5250')->first();
 
         $this->actingAs(adminUser(), 'sanctum')
             ->postJson('/api/purchases', purchasePayload(Supplier::factory()->create()->id, [
@@ -613,7 +613,7 @@ describe('chart of account posting', function () {
     it('nets Accounts Payable to zero once a supplier payment settles the purchase', function () {
         $actor = adminUser();
         $supplier = Supplier::factory()->create();
-        $cash = ChartOfAccount::query()->where('account_number', '1010')->first();
+        $cash = ChartOfAccount::query()->where('account_number', '1110')->first();
 
         $purchaseId = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/purchases', purchasePayload($supplier->id))

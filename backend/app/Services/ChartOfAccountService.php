@@ -102,7 +102,7 @@ class ChartOfAccountService
 
     /**
      * Create an account. A positive opening balance is posted as a balanced
-     * journal entry against Capital (3010) (see postOpeningBalance()).
+     * journal entry against Owner Capital (3110) (see postOpeningBalance()).
      *
      * @param  array{name: string, account_number?: ?string, account_type_id?: ?int, parent_id?: ?int, opening_date?: ?string, opening_balance?: ?float, is_transaction?: ?bool, active_status?: ?bool}  $data
      */
@@ -197,7 +197,7 @@ class ChartOfAccountService
 
     /**
      * Post the opening balance on the account's normal side against the
-     * Capital account (3010), which serves as opening balance equity:
+     * Owner Capital account (3110), which serves as opening balance equity:
      *
      * - assets and expenses (normal debit): debit the account, credit Capital
      * - liabilities, equity and revenue (normal credit): debit Capital, credit the account

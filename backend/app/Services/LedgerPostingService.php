@@ -21,31 +21,32 @@ use LogicException;
  */
 class LedgerPostingService
 {
-    public const BANK_ACCOUNTS_NUMBER = '1020';
+    public const CASH_NUMBER = '1110';
 
-    public const ACCOUNTS_RECEIVABLE_NUMBER = '1030';
+    public const BANK_ACCOUNTS_NUMBER = '1130';
 
-    public const INVENTORY_NUMBER = '1040';
+    public const ACCOUNTS_RECEIVABLE_NUMBER = '1150';
 
-    public const EMPLOYEE_ADVANCE_NUMBER = '1080';
+    public const INVENTORY_NUMBER = '1170';
 
-    public const ACCOUNTS_PAYABLE_NUMBER = '2010';
+    public const EMPLOYEE_ADVANCE_NUMBER = '1191';
 
-    public const SALARY_PAYABLE_NUMBER = '2030';
+    public const ACCOUNTS_PAYABLE_NUMBER = '2110';
 
-    public const CAPITAL_NUMBER = '3010';
+    public const SALARY_PAYABLE_NUMBER = '2120';
 
-    public const SALES_REVENUE_NUMBER = '4010';
+    public const CAPITAL_NUMBER = '3110';
 
-    public const PURCHASE_NUMBER = '5010';
+    public const SALES_REVENUE_NUMBER = '4110';
 
-    public const SALARY_EXPENSE_NUMBER = '5020';
+    public const PURCHASE_NUMBER = '5120';
+
+    public const SALARY_EXPENSE_NUMBER = '5210';
 
     /**
-     * The payroll module debits bank charges (and fund transfer VAT) to its
-     * purchase expense account, so they land in Purchase here too.
+     * Bank charges (and fund transfer VAT) are a financial expense.
      */
-    public const BANK_CHARGES_NUMBER = self::PURCHASE_NUMBER;
+    public const BANK_CHARGES_NUMBER = '5310';
 
     public function predefinedAccount(string $accountNumber): ?ChartOfAccount
     {

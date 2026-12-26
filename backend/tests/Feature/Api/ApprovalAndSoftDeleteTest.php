@@ -193,12 +193,12 @@ describe('enforcement', function () {
             ->assertJsonPath('data.approved_at', null)
             ->json('data');
 
-        expect(ledgerBalance('1030'))->toBe(0.0)
+        expect(ledgerBalance('1150'))->toBe(0.0)
             ->and(CustomerTransaction::query()->count())->toBe(0);
 
         $this->actingAs($this->actor, 'sanctum')->postJson("/api/sales/{$sale['id']}/approve")->assertOk();
 
-        expect(ledgerBalance('1030'))->toBe(88.0)
+        expect(ledgerBalance('1150'))->toBe(88.0)
             ->and(CustomerTransaction::query()->where('transaction_type', 'Invoice')->sole()->debit)->toEqual(88);
     });
 
@@ -220,12 +220,12 @@ describe('enforcement', function () {
             ->assertOk()
             ->assertJsonPath('data.approved_at', null);
 
-        expect(ledgerBalance('1030'))->toBe(0.0)
+        expect(ledgerBalance('1150'))->toBe(0.0)
             ->and(Sale::find($saleId)->ledgerTransaction->status)->toBeFalse();
 
         $this->actingAs($this->actor, 'sanctum')->postJson("/api/sales/{$saleId}/approve")->assertOk();
 
-        expect(ledgerBalance('1030'))->toBe(88.0)
+        expect(ledgerBalance('1150'))->toBe(88.0)
             ->and(Sale::find($saleId)->ledgerTransaction->status)->toBeTrue();
     });
 
@@ -235,19 +235,19 @@ describe('enforcement', function () {
             ->assertCreated()
             ->json('data.id');
 
-        expect(ledgerBalance('1030'))->toBe(0.0);
+        expect(ledgerBalance('1150'))->toBe(0.0);
 
         $this->actingAs($this->actor, 'sanctum')->postJson("/api/customers/{$customerId}/approve")->assertOk();
-        expect(ledgerBalance('1030'))->toBe(500.0);
+        expect(ledgerBalance('1150'))->toBe(500.0);
 
         $this->actingAs($this->actor, 'sanctum')
             ->putJson("/api/customers/{$customerId}", ['name' => 'Acme Ltd'])
             ->assertOk()
             ->assertJsonPath('data.approved_at', null);
-        expect(ledgerBalance('1030'))->toBe(0.0);
+        expect(ledgerBalance('1150'))->toBe(0.0);
 
         $this->actingAs($this->actor, 'sanctum')->postJson("/api/customers/{$customerId}/approve")->assertOk();
-        expect(ledgerBalance('1030'))->toBe(500.0);
+        expect(ledgerBalance('1150'))->toBe(500.0);
     });
 
     it('lists only approved customers when asked to', function () {

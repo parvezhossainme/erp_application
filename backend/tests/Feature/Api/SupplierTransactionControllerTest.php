@@ -83,8 +83,8 @@ describe('store', function () {
         $actor = adminUser();
         $supplier = Supplier::factory()->create(['opening_balance' => 500]);
         $this->seed(ChartOfAccountSeeder::class);
-        $cash = ChartOfAccount::query()->where('account_number', '1010')->firstOrFail();
-        $payable = ChartOfAccount::query()->where('account_number', '2010')->firstOrFail();
+        $cash = ChartOfAccount::query()->where('account_number', '1110')->firstOrFail();
+        $payable = ChartOfAccount::query()->where('account_number', '2110')->firstOrFail();
 
         $this->actingAs($actor, 'sanctum')
             ->postJson("/api/suppliers/{$supplier->id}/transactions", [
@@ -108,9 +108,9 @@ describe('store', function () {
 describe('bill payment posting', function () {
     beforeEach(function () {
         $this->seed(ChartOfAccountSeeder::class);
-        $this->cash = ChartOfAccount::query()->where('account_number', '1010')->firstOrFail();
-        $this->payable = ChartOfAccount::query()->where('account_number', '2010')->firstOrFail();
-        $this->revenue = ChartOfAccount::query()->where('account_number', '4010')->firstOrFail();
+        $this->cash = ChartOfAccount::query()->where('account_number', '1110')->firstOrFail();
+        $this->payable = ChartOfAccount::query()->where('account_number', '2110')->firstOrFail();
+        $this->revenue = ChartOfAccount::query()->where('account_number', '4110')->firstOrFail();
     });
 
     it('requires a payment account', function () {

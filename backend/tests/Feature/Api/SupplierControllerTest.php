@@ -186,7 +186,7 @@ describe('service supplier', function () {
     it('debits the chosen account for the opening balance instead of Assets', function () {
         $this->seed(ChartOfAccountSeeder::class);
         $payable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->first();
-        $expense = ChartOfAccount::where('account_number', '5030')->first();
+        $expense = ChartOfAccount::where('account_number', '5220')->first();
 
         $this->actingAs(adminUser(), 'sanctum')
             ->postJson('/api/suppliers', [
@@ -222,7 +222,7 @@ describe('service supplier', function () {
             ->postJson('/api/suppliers', ['name' => 'Consultant', 'opening_balance' => 500, 'opening_balance_account_id' => $account->id])
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['opening_balance_account_id']]);
-    })->with(['accounts payable' => '2010', 'group account' => '5000']);
+    })->with(['accounts payable' => '2110', 'group account' => '5000']);
 });
 
 describe('update', function () {

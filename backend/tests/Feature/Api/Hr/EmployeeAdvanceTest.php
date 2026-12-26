@@ -294,8 +294,8 @@ describe('accounting', function () {
             ->assertCreated()
             ->json('data.id');
 
-        expect(ledgerBalance('1080'))->toBe(9000.0)
-            ->and(ledgerBalance('1010'))->toBe(-9000.0);
+        expect(ledgerBalance('1191'))->toBe(9000.0)
+            ->and(ledgerBalance('1110'))->toBe(-9000.0);
 
         $this->actingAs($this->actor, 'sanctum')
             ->putJson("/api/hr/employee-advances/{$id}", [
@@ -307,12 +307,12 @@ describe('accounting', function () {
             ])
             ->assertOk();
 
-        expect(ledgerBalance('1080'))->toBe(6000.0)
+        expect(ledgerBalance('1191'))->toBe(6000.0)
             ->and(AccountTransaction::count())->toBe(1);
 
         $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/hr/employee-advances/{$id}")->assertOk();
 
-        expect(ledgerBalance('1080'))->toBe(0.0)
+        expect(ledgerBalance('1191'))->toBe(0.0)
             ->and(AccountTransaction::count())->toBe(0);
     });
 
@@ -323,19 +323,19 @@ describe('accounting', function () {
             ->postJson("/api/hr/employee-advances/{$advance->id}/recoveries", ['amount' => 2500, 'recovery_date' => '2026-01-05', 'payment_account_id' => $this->cashAccountId])
             ->assertCreated();
 
-        expect(ledgerBalance('1010'))->toBe(2500.0)
-            ->and(ledgerBalance('1080'))->toBe(-2500.0);
+        expect(ledgerBalance('1110'))->toBe(2500.0)
+            ->and(ledgerBalance('1191'))->toBe(-2500.0);
 
         $recovery = EmployeeAdvanceRecovery::sole();
         $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/hr/advance-recoveries/{$recovery->id}")->assertOk();
 
-        expect(ledgerBalance('1010'))->toBe(0.0)
+        expect(ledgerBalance('1110'))->toBe(0.0)
             ->and(AccountTransaction::count())->toBe(0);
     });
 
     it('requires an open asset account to pay the advance from', function () {
         $employee = Employee::factory()->create();
-        $expenseAccountId = ChartOfAccount::query()->where('account_number', '5020')->value('id');
+        $expenseAccountId = ChartOfAccount::query()->where('account_number', '5210')->value('id');
 
         $this->actingAs($this->actor, 'sanctum')
             ->postJson('/api/hr/employee-advances', [

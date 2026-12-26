@@ -17,8 +17,8 @@ beforeEach(function () {
 
 it('books an approved sale as a receivable and revenue', function () {
     $sale = Sale::factory()->pending()->withTotal(120, 20)->create([
-        'debit_account_id' => $this->accounts['1030'],
-        'credit_account_id' => $this->accounts['4010'],
+        'debit_account_id' => $this->accounts['1150'],
+        'credit_account_id' => $this->accounts['4110'],
     ]);
 
     app(SaleService::class)->approve($sale);
@@ -27,15 +27,15 @@ it('books an approved sale as a receivable and revenue', function () {
     expect($entry->details->mapWithKeys(fn ($line) => [
         $line->account->account_number => [(float) $line->debit, (float) $line->credit],
     ])->all())->toBe([
-        '1030' => [120.0, 0.0],
-        '4010' => [0.0, 120.0],
+        '1150' => [120.0, 0.0],
+        '4110' => [0.0, 120.0],
     ]);
 });
 
 it('books an approved purchase as an expense and a payable', function () {
     $purchase = Purchase::factory()->pending()->withTotal(80)->create([
-        'debit_account_id' => $this->accounts['5010'],
-        'credit_account_id' => $this->accounts['2010'],
+        'debit_account_id' => $this->accounts['5120'],
+        'credit_account_id' => $this->accounts['2110'],
     ]);
 
     app(PurchaseService::class)->approve($purchase);
@@ -44,7 +44,7 @@ it('books an approved purchase as an expense and a payable', function () {
     expect($entry->details->mapWithKeys(fn ($line) => [
         $line->account->account_number => [(float) $line->debit, (float) $line->credit],
     ])->all())->toBe([
-        '5010' => [80.0, 0.0],
-        '2010' => [0.0, 80.0],
+        '5120' => [80.0, 0.0],
+        '2110' => [0.0, 80.0],
     ]);
 });

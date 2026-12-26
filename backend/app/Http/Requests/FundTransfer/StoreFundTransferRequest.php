@@ -49,7 +49,7 @@ class StoreFundTransferRequest extends FormRequest
     /**
      * A transfer can move a balance between any two open transaction
      * accounts (asset to asset, expense to expense, expense to liability,
-     * ...), and any bank charge or VAT needs the bank charge (Purchase) account.
+     * ...), and any bank charge or VAT needs the Bank Charges account.
      */
     public function withValidator(Validator $validator): void
     {

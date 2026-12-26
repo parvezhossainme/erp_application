@@ -227,10 +227,10 @@ describe('store', function () {
 
     it('rejects a duplicate account number', function () {
         $actor = adminUser();
-        ChartOfAccount::factory()->create(['account_number' => '1010']);
+        ChartOfAccount::factory()->create(['account_number' => '1110']);
 
         $this->actingAs($actor, 'sanctum')
-            ->postJson('/api/ledger-accounts', ['name' => 'Dup', 'account_number' => '1010', 'account_type_id' => AccountType::ASSET])
+            ->postJson('/api/ledger-accounts', ['name' => 'Dup', 'account_number' => '1110', 'account_type_id' => AccountType::ASSET])
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['account_number']]);
     });
@@ -250,7 +250,7 @@ describe('store opening balance', function () {
 
         $account = ChartOfAccount::find($response->json('data.id'));
         $entry = AccountTransaction::query()->whereMorphedTo('source', $account)->sole();
-        $capital = ChartOfAccount::where('account_number', '3010')->first();
+        $capital = ChartOfAccount::where('account_number', '3110')->first();
 
         expect($entry->general_particular)->toBe('Initial Ledger account setup')
             ->and((float) $entry->total_amount)->toBe(500.0)
@@ -269,7 +269,7 @@ describe('store opening balance', function () {
         approvePending();
 
         $account = ChartOfAccount::find($response->json('data.id'));
-        $capital = ChartOfAccount::where('account_number', '3010')->first();
+        $capital = ChartOfAccount::where('account_number', '3110')->first();
         $entry = AccountTransaction::query()->whereMorphedTo('source', $account)->with('details')->sole();
 
         expect($entry->details)->toHaveCount(2)
@@ -300,7 +300,7 @@ describe('store opening balance', function () {
         $entry = AccountTransaction::query()->whereMorphedTo('source', ChartOfAccount::find($response->json('data.id')))->with('details')->sole();
 
         expect((float) $entry->details->sum('debit'))->toBe((float) $entry->details->sum('credit'))
-            ->and(ChartOfAccount::where('account_number', '3010')->first()->balance)->toBe($expectedCapitalBalance);
+            ->and(ChartOfAccount::where('account_number', '3110')->first()->balance)->toBe($expectedCapitalBalance);
     })->with([
         'asset' => [AccountType::ASSET, 750.0],
         'expense' => [AccountType::EXPENSE, 750.0],
@@ -496,7 +496,7 @@ describe('destroy', function () {
         expect($entries)->toHaveCount(2)
             ->and($entries->last()->reversal_of_id)->toBe($entries->first()->id)
             ->and($account->balance)->toBe(0.0)
-            ->and(ChartOfAccount::where('account_number', '3010')->first()->balance)->toBe(0.0);
+            ->and(ChartOfAccount::where('account_number', '3110')->first()->balance)->toBe(0.0);
     });
 
     it('rejects deleting an account with journal lines beyond its opening balance', function () {
@@ -530,12 +530,40 @@ describe('seeder', function () {
         $this->seed(ChartOfAccountSeeder::class);
         $this->seed(ChartOfAccountSeeder::class);
 
-        $cash = ChartOfAccount::where('account_number', '1010')->first();
+        $cash = ChartOfAccount::where('account_number', '1110')->first();
 
-        expect(ChartOfAccount::count())->toBe(32)
-            ->and($cash->parent->account_number)->toBe('1000')
-            ->and($cash->sibling_level)->toBe(1)
+        expect(ChartOfAccount::count())->toBe(113)
+            ->and($cash->parent->account_number)->toBe('1100')
+            ->and($cash->sibling_level)->toBe(2)
             ->and($cash->is_transaction)->toBeTrue()
             ->and($cash->parent->is_transaction)->toBeFalse();
+    });
+
+    it('seeds every account used by automatic postings as an approved transaction account', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+
+        $accountNumbers = [
+            LedgerPostingService::CASH_NUMBER,
+            LedgerPostingService::BANK_ACCOUNTS_NUMBER,
+            LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER,
+            LedgerPostingService::INVENTORY_NUMBER,
+            LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER,
+            LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER,
+            LedgerPostingService::SALARY_PAYABLE_NUMBER,
+            LedgerPostingService::CAPITAL_NUMBER,
+            LedgerPostingService::SALES_REVENUE_NUMBER,
+            LedgerPostingService::PURCHASE_NUMBER,
+            LedgerPostingService::SALARY_EXPENSE_NUMBER,
+            LedgerPostingService::BANK_CHARGES_NUMBER,
+        ];
+
+        foreach ($accountNumbers as $accountNumber) {
+            $account = ChartOfAccount::where('account_number', $accountNumber)->first();
+
+            expect($account)->not->toBeNull()
+                ->and($account->is_predefined)->toBeTrue()
+                ->and($account->is_transaction)->toBeTrue()
+                ->and($account->isApproved())->toBeTrue();
+        }
     });
 });
