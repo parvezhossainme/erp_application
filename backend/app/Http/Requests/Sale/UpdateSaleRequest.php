@@ -5,6 +5,7 @@ namespace App\Http\Requests\Sale;
 use App\Models\ChartOfAccount;
 use App\Models\WorkOrder;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -55,16 +56,16 @@ class UpdateSaleRequest extends FormRequest
             'items.*.description' => ['nullable', 'string', 'max:255'],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_id' => ['nullable', 'integer', Rule::exists('inventory_units', 'id')],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
-            'items.*.discount' => ['nullable', 'numeric', 'min:0'],
-            'items.*.vat' => ['nullable', 'numeric', 'min:0'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', new MonetaryAmount],
+            'items.*.discount' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'items.*.vat' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
 
             // Invoice-level amounts on top of the per-line discount and VAT.
-            'overall_discount' => ['nullable', 'numeric', 'min:0'],
-            'overall_vat' => ['nullable', 'numeric', 'min:0'],
+            'overall_discount' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'overall_vat' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
 
             // A previous advance / bill applied against the invoice; kept apart from the discount.
-            'previous_advance_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'previous_advance_amount' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'previous_advance_purpose' => ['nullable', 'string', 'max:255'],
         ];
     }

@@ -263,12 +263,18 @@ class SaleService
     }
 
     /**
-     * Soft-delete a sale and reverse the ledger entry it posted, so the
-     * customer's balance no longer reflects an invoice that no longer exists.
+     * Soft-delete a sale and reverse the ledger entry it posted, along with
+     * every payment received against it, so customer and cash balances no
+     * longer reflect an invoice that no longer exists.
      */
     public function delete(Sale $sale): void
     {
         DB::transaction(function () use ($sale) {
+            $sale->payments()
+                ->where('customer_id', $sale->customer_id)
+                ->get()
+                ->each(fn (CustomerTransaction $payment) => $this->customerTransactionService->reverse($payment));
+
             if ($sale->ledgerTransaction && $sale->ledgerTransaction->status) {
                 $this->customerTransactionService->reverse($sale->ledgerTransaction);
             }

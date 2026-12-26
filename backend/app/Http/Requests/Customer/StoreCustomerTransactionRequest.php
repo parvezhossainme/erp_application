@@ -7,6 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\CustomerTransaction;
 use App\Models\WorkOrder;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use App\Services\LedgerPostingService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -45,8 +46,8 @@ class StoreCustomerTransactionRequest extends FormRequest
             'transaction_type' => ['required', Rule::in([CustomerTransaction::TYPE_PAYMENT_RECEIVED, CustomerTransaction::TYPE_ADJUSTMENT])],
             'work_order_id' => ['nullable', Rule::exists('work_orders', 'id')->where('customer_id', $this->route('customer')?->id)->withoutTrashed(), new Approved(WorkOrder::class)],
             'invoice_no' => ['nullable', 'string', 'max:100'],
-            'debit' => ['nullable', 'numeric', 'min:0'],
-            'credit' => ['nullable', 'numeric', 'min:0'],
+            'debit' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'credit' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'payment_account_id' => [
                 'nullable',
                 Rule::requiredIf($this->isPaymentReceived()),

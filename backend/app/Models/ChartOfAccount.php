@@ -188,8 +188,9 @@ class ChartOfAccount extends Model
     /**
      * An account can only be removed once it is not predefined, has no child
      * accounts, no journal lines other than its own opening balance entry
-     * (which deleting reverses), and no entry references it from either
-     * side, otherwise deleting it would silently erase accounting records.
+     * (which deleting reverses), and no entry or document references it from
+     * either side, otherwise deleting it would silently erase accounting
+     * records or leave pending documents pointing at a deleted account.
      */
     public function canBeDeleted(): bool
     {
@@ -197,6 +198,40 @@ class ChartOfAccount extends Model
             && ! $this->children()->exists()
             && ! $this->journalLines()->whereDoesntHave('transaction', fn (Builder $query) => $query->whereMorphedTo('source', $this))->exists()
             && ! $this->categoryEntries()->exists()
-            && ! $this->paymentEntries()->exists();
+            && ! $this->paymentEntries()->exists()
+            && ! $this->isReferencedByDocuments();
+    }
+
+    /**
+     * Whether a document or transaction still stores this account id. Soft
+     * deletes do not trigger the database restrict constraints, so the
+     * application must check these references itself.
+     */
+    private function isReferencedByDocuments(): bool
+    {
+        return Sale::withTrashed()->where(fn (Builder $query) => $query
+            ->where('debit_account_id', $this->id)
+            ->orWhere('credit_account_id', $this->id))->exists()
+            || Purchase::withTrashed()->where(fn (Builder $query) => $query
+                ->where('debit_account_id', $this->id)
+                ->orWhere('credit_account_id', $this->id))->exists()
+            || CustomerTransaction::where('payment_account_id', $this->id)->exists()
+            || SupplierTransaction::where(fn (Builder $query) => $query
+                ->where('payment_account_id', $this->id)
+                ->orWhere('offset_account_id', $this->id))->exists()
+            || SupplierPayment::withTrashed()->where(fn (Builder $query) => $query
+                ->where('payment_account_id', $this->id)
+                ->orWhere('debit_account_id', $this->id))->exists()
+            || FundTransfer::withTrashed()->where(fn (Builder $query) => $query
+                ->where('credit_account_id', $this->id)
+                ->orWhere('debit_account_id', $this->id))->exists()
+            || CashWithdraw::withTrashed()->where(fn (Builder $query) => $query
+                ->where('credit_account_id', $this->id)
+                ->orWhere('debit_account_id', $this->id))->exists()
+            || EmployeeAdvance::where('payment_account_id', $this->id)->exists()
+            || EmployeeAdvanceRecovery::where('payment_account_id', $this->id)->exists()
+            || SalaryHistory::where('payment_account_id', $this->id)->exists()
+            || SalaryPayment::where('payment_account_id', $this->id)->exists()
+            || Supplier::withTrashed()->where('opening_balance_account_id', $this->id)->exists();
     }
 }

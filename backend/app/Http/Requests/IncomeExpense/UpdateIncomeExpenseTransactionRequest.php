@@ -5,6 +5,7 @@ namespace App\Http\Requests\IncomeExpense;
 use App\Models\ChartOfAccount;
 use App\Models\WorkOrder;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,7 +39,7 @@ class UpdateIncomeExpenseTransactionRequest extends FormRequest
             'payment_account_id' => ['sometimes', 'required', Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at'), new Approved(ChartOfAccount::class)],
             'work_order_id' => ['sometimes', 'nullable', 'integer', Rule::exists('work_orders', 'id')->withoutTrashed(), new Approved(WorkOrder::class)],
             'employee_id' => ['sometimes', 'nullable', 'integer', Rule::exists('employee_info', 'id')->withoutTrashed()],
-            'amount' => ['sometimes', 'required', 'numeric', 'min:0.01'],
+            'amount' => ['sometimes', 'required', 'numeric', 'min:0.01', new MonetaryAmount],
             'transaction_date' => ['sometimes', 'required', 'date'],
             'reference_no' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string'],

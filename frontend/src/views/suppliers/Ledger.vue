@@ -38,6 +38,19 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="col-md-4" v-if="isPurchase">
+                            <div class="form-group mb-3">
+                                <label for="offset_account_id">{{ $t('Purchase Account (Debit):') }}</label>
+                                <select id="offset_account_id" class="form-control" v-model="form.offset_account_id">
+                                    <option value="">{{ $t('Default (Purchases)') }}</option>
+                                    <option v-for="account in purchaseAccountOptions" :key="account.id" :value="account.id">
+                                        {{ account.account_number }} - {{ account.name }}
+                                    </option>
+                                </select>
+                                <div v-if="errors.offset_account_id" class="error-msg">{{ errors.offset_account_id }}</div>
+                                <small class="text-muted">{{ $t('Debited against Accounts Payable when the purchase is recorded.') }}</small>
+                            </div>
+                        </div>
                         <div class="col-md-4">
                             <div class="form-group mb-3">
                                 <label>{{ $t('Amount:') }}</label>
@@ -182,15 +195,19 @@ const form = reactive({
     transaction_date: new Date().toISOString().slice(0, 10),
     invoice_no: '',
     payment_account_id: '',
+    offset_account_id: '',
     notes: '',
 })
 const errors = reactive({})
 const isSubmitting = ref(false)
 
 const isBillPayment = computed(() => form.transaction_type === 'Bill Payment')
+const isPurchase = computed(() => form.transaction_type === 'Purchase')
 
 // Account type id of Asset, as seeded by the backend (account_types table).
 const ASSET = 1
+const ACCOUNTS_PAYABLE_NUMBER = '2110'
+const PURCHASES_ACCOUNT_NUMBER = '5120'
 
 // Only open cash/bank accounts can be selected for a bill payment.
 const { items: paymentAccounts, fetchData: loadPaymentAccounts } = useFetch('/api/ledger-accounts/options', {
@@ -200,6 +217,24 @@ const { items: paymentAccounts, fetchData: loadPaymentAccounts } = useFetch('/ap
     active_status: 1,
     is_closed: 0,
 })
+
+// The debit side of a manual Purchase entry can be any open transaction account except AP.
+const { items: ledgerAccounts, fetchData: loadPurchaseAccounts } = useFetch('/api/ledger-accounts/options', {
+    approved: 1,
+    is_transaction: 1,
+    active_status: 1,
+    is_closed: 0,
+})
+
+const purchaseAccountOptions = computed(() =>
+    ledgerAccounts.value.filter((account) => account.account_number !== ACCOUNTS_PAYABLE_NUMBER))
+
+watch(ledgerAccounts, (accounts) => {
+    if (form.offset_account_id || !accounts.length) return
+
+    const defaultPurchaseAccount = accounts.find((account) => account.account_number === PURCHASES_ACCOUNT_NUMBER)
+    if (defaultPurchaseAccount) form.offset_account_id = defaultPurchaseAccount.id
+}, { immediate: true })
 
 watch(isBillPayment, (billPayment) => {
     if (billPayment) {
@@ -230,6 +265,10 @@ const handleAddTransaction = async () => {
         debit: isBillPayment.value ? form.amount : 0,
         credit: isBillPayment.value ? 0 : form.amount,
         payment_account_id: isBillPayment.value ? form.payment_account_id : null,
+    }
+
+    if (isPurchase.value && form.offset_account_id) {
+        payload.offset_account_id = form.offset_account_id
     }
 
     try {
@@ -281,5 +320,6 @@ const handleReverse = async (item) => {
 onMounted(() => {
     loadSupplier()
     fetchData()
+    loadPurchaseAccounts()
 })
 </script>

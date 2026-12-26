@@ -73,6 +73,37 @@
                                         :error="errors.purchased_by_id" />
                                 </div>
 
+                                <div class="col-md-4">
+                                    <div class="form-group mb-3">
+                                        <label for="debit_account_id">{{ $t('Debit Account:') }}</label>
+                                        <select id="debit_account_id" class="form-control" v-model="form.debit_account_id">
+                                            <option value="">{{ $t('Default (Inventory / Purchases by type)') }}</option>
+                                            <optgroup v-for="group in debitAccountGroups" :key="group.type" :label="$t(group.type)">
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
+                                                    {{ account.account_number }} - {{ account.name }}
+                                                </option>
+                                            </optgroup>
+                                        </select>
+                                        <div v-if="errors.debit_account_id" class="error-msg">{{ errors.debit_account_id }}</div>
+                                        <small class="text-muted">{{ $t('Leave blank for Inventory/Stock on asset items and Purchases on other types.') }}</small>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <div class="form-group mb-3">
+                                        <label for="credit_account_id">{{ $t('Credit Account:') }}</label>
+                                        <select id="credit_account_id" class="form-control" v-model="form.credit_account_id">
+                                            <option value="">{{ $t('Default (Accounts Payable)') }}</option>
+                                            <optgroup v-for="group in creditAccountGroups" :key="group.type" :label="$t(group.type)">
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
+                                                    {{ account.account_number }} - {{ account.name }}
+                                                </option>
+                                            </optgroup>
+                                        </select>
+                                        <div v-if="errors.credit_account_id" class="error-msg">{{ errors.credit_account_id }}</div>
+                                    </div>
+                                </div>
+
                                 <div class="col-md-12">
                                     <div class="form-group mb-3">
                                         <label for="notes">{{ $t('Notes:') }}</label>
@@ -128,6 +159,7 @@ import InvoiceLineItems, { emptyInvoiceItem, toInvoiceFormItem, SELECT_PRODUCT }
 import WorkOrderOptionSelect from '@/components/common/WorkOrderOptionSelect.vue';
 import { useFetch } from '@/composables/useFetch';
 import { useStoreForm } from '@/composables/useStoreForm';
+import { groupAccountsByType } from '@/helpers/groupAccountsByType';
 import { setToast } from "@/helpers/toast";
 import { t } from '@/i18n';
 import { useRouter, useRoute } from 'vue-router';
@@ -153,6 +185,8 @@ const { form, errors, isSubmitting, submit } = useStoreForm({
     attachment: null,
     remove_attachment: 0,
     purchased_by_id: '',
+    debit_account_id: '',
+    credit_account_id: '',
     overall_discount: 0,
     overall_vat: 0,
     items: [{ ...emptyInvoiceItem(), product_id: SELECT_PRODUCT }],
@@ -160,6 +194,17 @@ const { form, errors, isSubmitting, submit } = useStoreForm({
 
 // Only active products are offered; a line can still be a free-text custom item.
 const { items: products, fetchData: loadProducts } = useFetch('/api/products/options', { active_status: 1 })
+
+// Optional journal accounts; blank uses the backend's type-based defaults.
+const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', {
+    approved: 1,
+    is_transaction: 1,
+    active_status: 1,
+    is_closed: 0,
+})
+
+const debitAccountGroups = computed(() => groupAccountsByType(accounts.value.filter((account) => account.id !== form.credit_account_id)))
+const creditAccountGroups = computed(() => groupAccountsByType(accounts.value.filter((account) => account.id !== form.debit_account_id)))
 
 const handleSubmit = async () => {
     if (form.items.some((item) => item.product_id === SELECT_PRODUCT)) {
@@ -196,13 +241,25 @@ const loadPurchase = async () => {
             form.overall_discount = purchase.overall_discount ?? 0
             form.overall_vat = purchase.overall_vat ?? 0
             form.purchased_by_id = purchase.purchased_by_id ?? ''
+
+            const defaultDebit = accounts.value.find((account) =>
+                account.account_number === (purchase.purchase_type === 'asset_item' ? '1170' : '5120'))
+            const defaultCredit = accounts.value.find((account) => account.account_number === '2110')
+
+            form.debit_account_id = purchase.debit_account_id && purchase.debit_account_id !== defaultDebit?.id
+                ? purchase.debit_account_id
+                : ''
+            form.credit_account_id = purchase.credit_account_id && purchase.credit_account_id !== defaultCredit?.id
+                ? purchase.credit_account_id
+                : ''
         }
     } catch (e) {
         console.error(e)
     }
 }
 
-onMounted(() => {
+onMounted(async () => {
+    await loadAccounts()
     loadPurchase()
     loadProducts()
 })

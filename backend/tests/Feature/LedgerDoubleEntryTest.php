@@ -237,6 +237,43 @@ it('posts a sale invoice, replaces it on edit and reverses it on delete', functi
     assertLedgerAuditClean();
 });
 
+it('reverses linked payments when deleting a paid sale', function () {
+    $customer = Customer::factory()->create(['opening_balance' => 0]);
+    $id = $this->actingAs($this->actor, 'sanctum')
+        ->postJson('/api/sales', [
+            'customer_id' => $customer->id,
+            'invoice_number' => 'SINV-LED-DEL',
+            'issue_date' => today()->toDateString(),
+            'items' => [['item_name' => 'Consulting', 'qty' => 10, 'unit_price' => 10, 'discount' => 0, 'vat' => 0]],
+        ])
+        ->assertCreated()
+        ->json('data.id');
+
+    $this->actingAs($this->actor, 'sanctum')->postJson("/api/sales/{$id}/approve")->assertOk();
+    $this->actingAs($this->actor, 'sanctum')
+        ->postJson("/api/sales/{$id}/payments", [
+            'payment_account_id' => $this->cash->id,
+            'amount' => 40,
+            'payment_date' => today()->toDateString(),
+        ])
+        ->assertCreated();
+
+    expect(ledgerBalance('1110'))->toBe(40.0)
+        ->and(ledgerBalance('1150'))->toBe(60.0)
+        ->and(ledgerBalance('4110'))->toBe(-100.0);
+
+    $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/sales/{$id}")->assertOk();
+
+    expect(ledgerBalance('1110'))->toBe(0.0)
+        ->and(ledgerBalance('1150'))->toBe(0.0)
+        ->and(ledgerBalance('4110'))->toBe(0.0)
+        ->and(CustomerTransaction::query()->where('status', true)->count())->toBe(0)
+        ->and((float) $customer->fresh()->current_balance)->toBe(0.0);
+
+    assertTrialBalanceBalanced();
+    assertLedgerAuditClean();
+});
+
 it('posts a sale payment as cash debit and receivable credit and reverses it', function () {
     $customer = Customer::factory()->create(['opening_balance' => 0]);
     $id = $this->actingAs($this->actor, 'sanctum')
@@ -307,6 +344,44 @@ it('debits inventory for an asset purchase and purchases for a non-asset purchas
     $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/purchases/{$id}")->assertOk();
     expect(ledgerBalance('5120'))->toBe(0.0)
         ->and(ledgerBalance('2110'))->toBe(0.0);
+
+    assertTrialBalanceBalanced();
+    assertLedgerAuditClean();
+});
+
+it('reverses linked payments when deleting a paid purchase', function () {
+    $supplier = Supplier::factory()->create(['opening_balance' => 0]);
+    $id = $this->actingAs($this->actor, 'sanctum')
+        ->postJson('/api/purchases', [
+            'supplier_id' => $supplier->id,
+            'purchase_type' => 'asset_item',
+            'invoice_number' => 'PINV-LED-DEL',
+            'issue_date' => today()->toDateString(),
+            'purchase_date' => today()->toDateString(),
+            'items' => [['item_name' => 'Paper', 'qty' => 10, 'unit_price' => 10, 'discount' => 0, 'vat' => 0]],
+        ])
+        ->assertCreated()
+        ->json('data.id');
+
+    $this->actingAs($this->actor, 'sanctum')->postJson("/api/purchases/{$id}/approve")->assertOk();
+    $this->actingAs($this->actor, 'sanctum')
+        ->postJson("/api/purchases/{$id}/payments", [
+            'payment_account_id' => $this->cash->id,
+            'amount' => 40,
+            'payment_date' => today()->toDateString(),
+        ])
+        ->assertCreated();
+
+    expect(ledgerBalance('1110'))->toBe(-40.0)
+        ->and(ledgerBalance('1170'))->toBe(100.0)
+        ->and(ledgerBalance('2110'))->toBe(-60.0);
+
+    $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/purchases/{$id}")->assertOk();
+
+    expect(ledgerBalance('1110'))->toBe(0.0)
+        ->and(ledgerBalance('1170'))->toBe(0.0)
+        ->and(ledgerBalance('2110'))->toBe(0.0)
+        ->and((float) $supplier->fresh()->current_balance)->toBe(0.0);
 
     assertTrialBalanceBalanced();
     assertLedgerAuditClean();
@@ -415,7 +490,7 @@ it('posts manual customer payment received and leaves adjustments off the genera
     assertLedgerAuditClean();
 });
 
-it('posts manual supplier bill payment and leaves manual purchase adjustments off the general ledger', function () {
+it('posts manual supplier bill payment and manual purchase to the general ledger', function () {
     $supplier = Supplier::factory()->create(['opening_balance' => 0]);
 
     $paymentId = $this->actingAs($this->actor, 'sanctum')
@@ -448,7 +523,17 @@ it('posts manual supplier bill payment and leaves manual purchase adjustments of
         ->assertCreated()
         ->json('data.id');
 
-    expect(activeLedgerEntry(SupplierTransaction::find($purchaseAdjustmentId)))->toBeNull();
+    $purchaseTransaction = SupplierTransaction::find($purchaseAdjustmentId);
+    assertActiveEntryLines($purchaseTransaction, ['5120' => [300, 0], '2110' => [0, 300]]);
+    expect(ledgerBalance('5120'))->toBe(300.0)
+        ->and(ledgerBalance('2110'))->toBe(-300.0);
+
+    $this->actingAs($this->actor, 'sanctum')
+        ->deleteJson("/api/suppliers/{$supplier->id}/transactions/{$purchaseAdjustmentId}")
+        ->assertOk();
+    expect(ledgerBalance('5120'))->toBe(0.0)
+        ->and(ledgerBalance('2110'))->toBe(0.0);
+
     assertLedgerAuditClean();
 });
 

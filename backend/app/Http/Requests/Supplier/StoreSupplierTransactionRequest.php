@@ -5,6 +5,7 @@ namespace App\Http\Requests\Supplier;
 use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use App\Services\LedgerPostingService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -36,12 +37,18 @@ class StoreSupplierTransactionRequest extends FormRequest
         return [
             'transaction_type' => ['required', 'string', 'max:100'],
             'invoice_no' => ['nullable', 'string', 'max:100'],
-            'debit' => ['nullable', 'numeric', 'min:0'],
-            'credit' => ['nullable', 'numeric', 'min:0'],
+            'debit' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'credit' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'payment_account_id' => [
                 'nullable',
                 Rule::requiredIf($this->isBillPayment()),
                 Rule::prohibitedIf(! $this->isBillPayment()),
+                Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at'),
+                new Approved(ChartOfAccount::class),
+            ],
+            'offset_account_id' => [
+                'nullable',
+                Rule::prohibitedIf(! $this->isPurchase()),
                 Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at'),
                 new Approved(ChartOfAccount::class),
             ],
@@ -78,6 +85,16 @@ class StoreSupplierTransactionRequest extends FormRequest
 
             if ($this->isBillPayment() && $this->filled('payment_account_id') && ! $validator->errors()->has('payment_account_id')) {
                 $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER]);
+            }
+
+            if ($this->isPurchase() && $this->filled('offset_account_id') && ! $validator->errors()->has('offset_account_id')) {
+                $this->validateEntryAccount($validator, 'offset_account_id', (int) $this->input('offset_account_id'), [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER]);
+
+                $payable = resolve(LedgerPostingService::class)->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+
+                if ($payable && $payable->id === (int) $this->input('offset_account_id')) {
+                    $validator->errors()->add('offset_account_id', __('The purchase account cannot be Accounts Payable.'));
+                }
             }
         });
     }

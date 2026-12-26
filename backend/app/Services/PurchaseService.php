@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AccountTransaction;
 use App\Models\Purchase;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -16,6 +17,7 @@ class PurchaseService
 {
     public function __construct(
         private readonly SupplierTransactionService $supplierTransactionService,
+        private readonly SupplierPaymentService $supplierPaymentService,
         private readonly LedgerPostingService $ledgerPostingService,
         private readonly AttachmentService $attachmentService,
         private readonly ApprovalService $approvalService,
@@ -61,7 +63,15 @@ class PurchaseService
 
     public function find(Purchase $purchase): Purchase
     {
-        return $purchase->load(['items.unit', 'supplier', 'workOrder', 'purchasedBy', 'creator:id,name']);
+        return $purchase->load([
+            'items.unit',
+            'supplier',
+            'workOrder',
+            'purchasedBy',
+            'debitAccount:id,account_number,name',
+            'creditAccount:id,account_number,name',
+            'creator:id,name',
+        ]);
     }
 
     /**
@@ -238,12 +248,17 @@ class PurchaseService
     }
 
     /**
-     * Soft-delete a purchase and reverse the ledger entry it posted, so the
-     * supplier's balance no longer reflects an invoice that no longer exists.
+     * Soft-delete a purchase and reverse the ledger entry it posted, along
+     * with every payment made against it, so supplier and cash balances no
+     * longer reflect an invoice that no longer exists.
      */
     public function delete(Purchase $purchase): void
     {
         DB::transaction(function () use ($purchase) {
+            $purchase->payments()
+                ->get()
+                ->each(fn (SupplierPayment $payment) => $this->supplierPaymentService->delete($payment));
+
             if ($purchase->ledgerTransaction && $purchase->ledgerTransaction->status) {
                 $this->supplierTransactionService->reverse($purchase->ledgerTransaction);
             }

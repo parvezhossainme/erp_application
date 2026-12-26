@@ -59,6 +59,29 @@ describe('access', function () {
     });
 });
 
+describe('date boundaries', function () {
+    it('includes entries dated exactly on the report to_date', function () {
+        postIncomeExpense($this->actor, 'expense', $this->rent, $this->cash, 300, '2026-03-31');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson("/api/accounting/reports/general-ledger?account_id={$this->cash->id}&from_date=2026-03-01&to_date=2026-03-31")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.transactions')
+            ->assertJsonPath('data.transactions.0.date', '2026-03-31');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/trial-balance?from_date=2026-03-01&to_date=2026-03-31&report_type=as_of_date')
+            ->assertOk()
+            ->assertJsonPath('data.total_debit', 300)
+            ->assertJsonPath('data.total_credit', 300);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/ledger-balances?to_date=2026-03-31')
+            ->assertOk()
+            ->assertJsonFragment(['account_no' => '5220', 'debit' => 300]);
+    });
+});
+
 describe('general ledger', function () {
     it('brings the balance forward and keeps a running Dr/Cr balance', function () {
         postIncomeExpense($this->actor, 'income', $this->revenue, $this->cash, 1000, '2026-01-10');

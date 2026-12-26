@@ -38,7 +38,7 @@ class AccountReportService
     {
         $opening = $this->lines()
             ->where('account_transaction_details.chart_of_account_id', $account->id)
-            ->where('account_transactions.date', '<', $fromDate)
+            ->whereDate('account_transactions.date', '<', $fromDate)
             ->selectRaw('COALESCE(SUM(account_transaction_details.debit), 0) - COALESCE(SUM(account_transaction_details.credit), 0) as net')
             ->value('net');
 
@@ -48,7 +48,8 @@ class AccountReportService
 
         $transactions = $this->lines()
             ->where('account_transaction_details.chart_of_account_id', $account->id)
-            ->whereBetween('account_transactions.date', [$fromDate, $toDate])
+            ->whereDate('account_transactions.date', '>=', $fromDate)
+            ->whereDate('account_transactions.date', '<=', $toDate)
             ->orderBy('account_transactions.date')
             ->orderBy('account_transaction_details.id')
             ->get([
@@ -215,12 +216,13 @@ class AccountReportService
     {
         $accounts = ChartOfAccount::query()->where('is_closed', false)->orderBy('account_number')->orderBy('id')->get();
 
-        $closing = $this->netByAccount(fn (Builder $query) => $query->where('account_transactions.date', '<=', $toDate));
+        $closing = $this->netByAccount(fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate));
         $opening = $reportType === 'as_of_period'
-            ? $this->netByAccount(fn (Builder $query) => $query->where('account_transactions.date', '<', $fromDate))
+            ? $this->netByAccount(fn (Builder $query) => $query->whereDate('account_transactions.date', '<', $fromDate))
             : collect();
         $period = $reportType === 'as_of_period'
-            ? $this->netByAccount(fn (Builder $query) => $query->whereBetween('account_transactions.date', [$fromDate, $toDate]))
+            ? $this->netByAccount(fn (Builder $query) => $query->whereDate('account_transactions.date', '>=', $fromDate)
+                ->whereDate('account_transactions.date', '<=', $toDate))
             : $closing;
 
         $rows = $accounts->map(function (ChartOfAccount $account) use ($reportType, $opening, $period, $closing) {
@@ -263,7 +265,7 @@ class AccountReportService
     public function ledgerBalances(?string $toDate, ?int $accountTypeId): array
     {
         $balances = $this->netByAccount(fn (Builder $query) => $query
-            ->when($toDate, fn (Builder $query) => $query->where('account_transactions.date', '<=', $toDate)))
+            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate)))
             ->reject(fn (float $net) => $net == 0);
 
         $rows = ChartOfAccount::query()
@@ -349,8 +351,8 @@ class AccountReportService
 
         $net = $this->lines()
             ->whereIn('account_transaction_details.chart_of_account_id', $accountIds)
-            ->when($fromDate, fn (Builder $query) => $query->where('account_transactions.date', '>=', $fromDate))
-            ->when($toDate, fn (Builder $query) => $query->where('account_transactions.date', '<=', $toDate))
+            ->when($fromDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '>=', $fromDate))
+            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate))
             ->selectRaw('COALESCE(SUM(account_transaction_details.debit), 0) - COALESCE(SUM(account_transaction_details.credit), 0) as net')
             ->value('net');
 
@@ -616,7 +618,7 @@ class AccountReportService
     public function balanceSheetDetails(?string $toDate = null): array
     {
         $balances = $this->netByAccount(fn (Builder $query) => $query
-            ->when($toDate, fn (Builder $query) => $query->where('account_transactions.date', '<=', $toDate)))
+            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate)))
             ->reject(fn (float $net) => $net == 0);
 
         $accounts = ChartOfAccount::query()
@@ -819,8 +821,8 @@ class AccountReportService
         $rows = $this->lines()
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'account_transaction_details.chart_of_account_id')
             ->when($accountIds, fn (Builder $query) => $query->whereIn('account_transaction_details.chart_of_account_id', $accountIds))
-            ->when($fromDate, fn (Builder $query) => $query->where('account_transactions.date', '>=', $fromDate))
-            ->when($toDate, fn (Builder $query) => $query->where('account_transactions.date', '<=', $toDate))
+            ->when($fromDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '>=', $fromDate))
+            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate))
             ->orderBy('account_transactions.date')
             ->orderBy('account_transaction_details.id')
             ->get([
@@ -905,7 +907,8 @@ class AccountReportService
     public function salesPurchaseSummary(string $fromDate, string $toDate): array
     {
         $sales = Sale::query()
-            ->whereBetween('issue_date', [$fromDate, $toDate])
+            ->whereDate('issue_date', '>=', $fromDate)
+            ->whereDate('issue_date', '<=', $toDate)
             ->select(['id', 'invoice_number', 'issue_date', 'description', 'overall_discount', 'overall_vat'])
             ->withLineTotals()
             ->get()
@@ -920,7 +923,8 @@ class AccountReportService
             ]);
 
         $purchases = Purchase::query()
-            ->whereBetween('purchase_date', [$fromDate, $toDate])
+            ->whereDate('purchase_date', '>=', $fromDate)
+            ->whereDate('purchase_date', '<=', $toDate)
             ->select(['id', 'invoice_number', 'purchase_date', 'description', 'overall_discount', 'overall_vat'])
             ->withLineTotals()
             ->get()
@@ -1661,8 +1665,8 @@ class AccountReportService
         $net = $this->lines()
             ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'account_transaction_details.chart_of_account_id')
             ->where('chart_of_accounts.account_type_id', $accountTypeId)
-            ->when($fromDate, fn (Builder $query) => $query->where('account_transactions.date', '>=', $fromDate))
-            ->when($toDate, fn (Builder $query) => $query->where('account_transactions.date', '<=', $toDate))
+            ->when($fromDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '>=', $fromDate))
+            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate))
             ->selectRaw('COALESCE(SUM(account_transaction_details.debit), 0) - COALESCE(SUM(account_transaction_details.credit), 0) as net')
             ->value('net');
 

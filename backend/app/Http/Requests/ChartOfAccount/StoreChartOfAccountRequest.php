@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ChartOfAccount;
 
 use App\Models\ChartOfAccount;
+use App\Rules\MonetaryAmount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,7 +36,7 @@ class StoreChartOfAccountRequest extends FormRequest
             'account_type_id' => ['required_without:parent_id', 'nullable', Rule::exists('account_types', 'id')],
             'parent_id' => ['nullable', Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at')],
             'opening_date' => ['nullable', 'date'],
-            'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'is_transaction' => ['nullable', 'boolean'],
             'active_status' => ['nullable', 'boolean'],
         ];
@@ -71,9 +72,6 @@ class StoreChartOfAccountRequest extends FormRequest
                 $validator->errors()->add('opening_balance', __('Only a transaction account can have an opening balance.'));
             }
 
-            if (abs(round($openingBalance, 2) - $openingBalance) > 0.0000001) {
-                $validator->errors()->add('opening_balance', __('Opening balance cannot have fractions smaller than one paisa.'));
-            }
         });
     }
 }

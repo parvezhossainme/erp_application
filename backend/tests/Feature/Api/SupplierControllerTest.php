@@ -4,6 +4,7 @@ use App\Models\AccountTransaction;
 use App\Models\ChartOfAccount;
 use App\Models\Purchase;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Models\SupplierTransaction;
 use App\Models\User;
 use App\Services\AccountReportService;
@@ -326,6 +327,31 @@ describe('destroy', function () {
             ->assertJson(['success' => false]);
 
         $this->assertDatabaseHas('suppliers', ['id' => $target->id]);
+    });
+
+    it('rejects deleting a supplier that has a supplier payment', function () {
+        $actor = adminUser();
+        $target = Supplier::factory()->create();
+        SupplierPayment::factory()->pending()->for($target)->create();
+
+        $this->actingAs($actor, 'sanctum')
+            ->deleteJson("/api/suppliers/{$target->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('suppliers', ['id' => $target->id, 'deleted_at' => null]);
+    });
+
+    it('rejects deleting a supplier that has a soft-deleted purchase', function () {
+        $actor = adminUser();
+        $target = Supplier::factory()->create();
+        $purchase = Purchase::factory()->for($target)->create();
+        $purchase->delete();
+
+        $this->actingAs($actor, 'sanctum')
+            ->deleteJson("/api/suppliers/{$target->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('suppliers', ['id' => $target->id, 'deleted_at' => null]);
     });
 
     it('rejects deleting a supplier that has purchases', function () {

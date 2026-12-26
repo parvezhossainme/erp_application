@@ -6,6 +6,7 @@ use App\Models\ChartOfAccount;
 use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class StorePurchaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'supplier_id' => ['required', Rule::exists('suppliers', 'id'), new Approved(Supplier::class)],
+            'supplier_id' => ['required', Rule::exists('suppliers', 'id')->where('active_status', true), new Approved(Supplier::class)],
             'work_order_id' => ['nullable', 'integer', Rule::exists('work_orders', 'id')->withoutTrashed(), new Approved(WorkOrder::class)],
             'purchased_by_id' => ['nullable', 'integer', Rule::exists('employee_info', 'id')->withoutTrashed()],
             'purchase_type' => ['required', 'string', Rule::in(['asset_item', 'non_asset_item', 'service'])],
@@ -56,13 +57,13 @@ class StorePurchaseRequest extends FormRequest
             'items.*.description' => ['nullable', 'string', 'max:255'],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_id' => ['nullable', 'integer', Rule::exists('inventory_units', 'id')->where('status', 1)],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
-            'items.*.discount' => ['nullable', 'numeric', 'min:0'],
-            'items.*.vat' => ['nullable', 'numeric', 'min:0'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', new MonetaryAmount],
+            'items.*.discount' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'items.*.vat' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
 
             // Invoice-level amounts on top of the per-line discount and VAT.
-            'overall_discount' => ['nullable', 'numeric', 'min:0'],
-            'overall_vat' => ['nullable', 'numeric', 'min:0'],
+            'overall_discount' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'overall_vat' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
         ];
     }
 }

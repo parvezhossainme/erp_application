@@ -47,7 +47,8 @@ describe('store', function () {
             ->assertJsonStructure(['data' => ['debit']]);
     });
 
-    it('records a credit (purchase) transaction and increases the supplier balance', function () {
+    it('records a credit (purchase) transaction, posts it to the ledger and increases the supplier balance', function () {
+        $this->seed(ChartOfAccountSeeder::class);
         $actor = adminUser();
         $supplier = Supplier::factory()->create(['opening_balance' => 100]);
 
@@ -63,7 +64,13 @@ describe('store', function () {
             ->assertJsonPath('data.credit', 400)
             ->assertJsonPath('data.status', true);
 
-        expect($supplier->fresh()->current_balance)->toEqual('500.00');
+        expect($supplier->fresh()->current_balance)->toEqual('500.00')
+            ->and(ledgerBalance('5120'))->toBe(400.0)
+            ->and(ledgerBalance('2110'))->toBe(-400.0);
+
+        $transaction = SupplierTransaction::find($response->json('data.id'));
+        assertActiveEntryLines($transaction, ['5120' => [400, 0], '2110' => [0, 400]]);
+        expect($transaction->account_transaction_id)->not->toBeNull();
     });
 
     it('rejects a purchase transaction entered as a debit', function () {
@@ -185,6 +192,83 @@ describe('bill payment posting', function () {
             ])
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['payment_account_id']]);
+    });
+});
+
+describe('purchase posting', function () {
+    beforeEach(function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $this->expense = ChartOfAccount::query()->where('account_number', '5220')->firstOrFail();
+        $this->payable = ChartOfAccount::query()->where('account_number', '2110')->firstOrFail();
+        $this->cash = ChartOfAccount::query()->where('account_number', '1110')->firstOrFail();
+    });
+
+    it('posts a manual purchase to the chosen debit account and reverses it', function () {
+        $supplier = Supplier::factory()->create(['opening_balance' => 0]);
+
+        $id = $this->actingAs(adminUser(), 'sanctum')
+            ->postJson("/api/suppliers/{$supplier->id}/transactions", [
+                'transaction_type' => 'Purchase',
+                'invoice_no' => 'PUR-2001',
+                'credit' => 250,
+                'offset_account_id' => $this->expense->id,
+                'transaction_date' => now()->toDateString(),
+            ])
+            ->assertStatus(201)
+            ->json('data.id');
+
+        $transaction = SupplierTransaction::find($id);
+        assertActiveEntryLines($transaction, ['5220' => [250, 0], '2110' => [0, 250]]);
+        expect(ledgerBalance('5220'))->toBe(250.0)
+            ->and(ledgerBalance('2110'))->toBe(-250.0);
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->deleteJson("/api/suppliers/{$supplier->id}/transactions/{$id}")
+            ->assertOk();
+
+        expect(ledgerBalance('5220'))->toBe(0.0)
+            ->and(ledgerBalance('2110'))->toBe(0.0)
+            ->and($supplier->fresh()->current_balance)->toEqual('0.00');
+        assertLedgerAuditClean();
+    });
+
+    it('rejects Accounts Payable or a group account as the purchase debit account', function () {
+        $supplier = Supplier::factory()->create();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson("/api/suppliers/{$supplier->id}/transactions", [
+                'transaction_type' => 'Purchase',
+                'credit' => 100,
+                'offset_account_id' => $this->payable->id,
+                'transaction_date' => now()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['offset_account_id']]);
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson("/api/suppliers/{$supplier->id}/transactions", [
+                'transaction_type' => 'Purchase',
+                'credit' => 100,
+                'offset_account_id' => ChartOfAccount::query()->where('account_number', '5000')->value('id'),
+                'transaction_date' => now()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['offset_account_id']]);
+    });
+
+    it('rejects an offset account on a bill payment', function () {
+        $supplier = Supplier::factory()->create();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson("/api/suppliers/{$supplier->id}/transactions", [
+                'transaction_type' => 'Bill Payment',
+                'debit' => 100,
+                'payment_account_id' => $this->cash->id,
+                'offset_account_id' => $this->expense->id,
+                'transaction_date' => now()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['offset_account_id']]);
     });
 });
 

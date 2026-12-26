@@ -218,6 +218,38 @@ describe('update', function () {
         $this->assertDatabaseHas('purchases', ['id' => $purchase['id'], 'supplier_id' => $supplier->id]);
     });
 
+    it('rejects an inactive supplier', function () {
+        $supplier = Supplier::factory()->inactive()->create();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/purchases', purchasePayload($supplier->id))
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['supplier_id']]);
+    });
+
+    it('returns the chosen debit and credit account details', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $supplier = Supplier::factory()->create();
+        $debit = ChartOfAccount::query()->where('account_number', '5250')->firstOrFail();
+        $credit = ChartOfAccount::query()->where('account_number', '2110')->firstOrFail();
+
+        $id = $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/purchases', purchasePayload($supplier->id, [
+                'debit_account_id' => $debit->id,
+                'credit_account_id' => $credit->id,
+            ]))
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->getJson("/api/purchases/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.debit_account_id', $debit->id)
+            ->assertJsonPath('data.debit_account_number', '5250')
+            ->assertJsonPath('data.credit_account_id', $credit->id)
+            ->assertJsonPath('data.credit_account_name', 'Accounts Payable (Control)');
+    });
+
     it('recomputes totals and keeps the linked ledger entry in sync when items change', function () {
         $actor = adminUser();
         $supplier = Supplier::factory()->create(['opening_balance' => 0]);

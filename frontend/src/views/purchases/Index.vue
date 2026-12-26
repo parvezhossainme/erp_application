@@ -251,7 +251,7 @@ const handlePrintInvoice = async (item) => {
 const handleDelete = async (item) => {
     const result = await Swal.fire({
         title: t('Are you sure?'),
-        text: t('Delete purchase "{invoice}"? This reverses its supplier ledger entry.', { invoice: item.invoice_number }),
+        text: t('Delete purchase "{invoice}"? This reverses its supplier ledger entry and any linked payments.', { invoice: item.invoice_number }),
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: t('Yes, delete'),

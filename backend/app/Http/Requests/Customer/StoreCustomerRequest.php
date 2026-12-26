@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Customer;
 
+use App\Rules\MonetaryAmount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -38,7 +39,7 @@ class StoreCustomerRequest extends FormRequest
             'contact_person_email' => ['nullable', 'email', 'max:255'],
             'country' => ['nullable', 'string', 'max:100'],
             'opening_date' => ['nullable', 'date'],
-            'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'active_status' => ['nullable', 'boolean'],
             'branch_office_id' => ['nullable', 'integer'],
         ];

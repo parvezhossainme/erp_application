@@ -4,6 +4,8 @@ use App\Models\AccountTransaction;
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
 use App\Models\IncomeExpenseTransaction;
+use App\Models\Sale;
+use App\Models\SupplierTransaction;
 use App\Models\User;
 use App\Services\AccountReportService;
 use App\Services\LedgerPostingService;
@@ -357,6 +359,20 @@ describe('store opening balance', function () {
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['opening_balance']]);
     });
+
+    it('rejects an opening balance above the ledger decimal limit', function () {
+        $actor = adminUser();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Overflow Balance',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => true,
+                'opening_balance' => 10000000000000,
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['opening_balance']]);
+    });
 });
 
 describe('approval lifecycle', function () {
@@ -436,6 +452,35 @@ describe('approval lifecycle', function () {
             ->assertJsonPath('data.accounts.0.balance', 1250.5);
 
         assertTrialBalanceBalanced();
+        assertLedgerAuditClean();
+    });
+
+    it('posts the maximum allowed opening balance as a balanced entry', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+
+        $id = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Maximum Opening Account',
+                'account_number' => '9932',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => true,
+                'opening_balance' => 9999999999999.99,
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$id}/approve")
+            ->assertOk();
+
+        $account = ChartOfAccount::find($id);
+        $entry = activeLedgerEntry($account);
+
+        expect($entry)->not->toBeNull()
+            ->and(round((float) $entry->details->sum('debit'), 2))->toBe(round((float) $entry->details->sum('credit'), 2))
+            ->and($entry->details)->toHaveCount(2);
+
         assertLedgerAuditClean();
     });
 
@@ -586,6 +631,34 @@ describe('destroy', function () {
             ->assertStatus(422);
 
         $this->assertDatabaseHas('chart_of_accounts', ['id' => $expenseAccount->id, 'deleted_at' => null]);
+    });
+
+    it('rejects deleting an account used as a supplier transaction offset account', function () {
+        $actor = adminUser();
+        $account = ChartOfAccount::factory()->expense()->create();
+        SupplierTransaction::factory()->create(['transaction_type' => 'Purchase', 'debit' => 0, 'credit' => 100, 'offset_account_id' => $account->id]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->deleteJson("/api/ledger-accounts/{$account->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('chart_of_accounts', ['id' => $account->id, 'deleted_at' => null]);
+    });
+
+    it('rejects deleting an account referenced by a pending sale', function () {
+        $actor = adminUser();
+        $cashAccount = ChartOfAccount::factory()->asset()->create();
+        $revenueAccount = ChartOfAccount::factory()->revenue()->create();
+        Sale::factory()->pending()->create([
+            'debit_account_id' => $cashAccount->id,
+            'credit_account_id' => $revenueAccount->id,
+        ]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->deleteJson("/api/ledger-accounts/{$cashAccount->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('chart_of_accounts', ['id' => $cashAccount->id, 'deleted_at' => null]);
     });
 
     it('rejects deleting an account that has child accounts', function () {

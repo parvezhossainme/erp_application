@@ -110,6 +110,8 @@ class Supplier extends Model
      */
     public function canBeDeleted(): bool
     {
-        return ! $this->transactions()->exists() && ! $this->purchases()->exists();
+        return ! $this->transactions()->exists()
+            && ! $this->purchases()->withTrashed()->exists()
+            && ! SupplierPayment::withTrashed()->where('supplier_id', $this->id)->exists();
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Models\Supplier;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use App\Services\LedgerPostingService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -45,7 +46,7 @@ class StoreSupplierRequest extends FormRequest
             'contact_person' => ['nullable', 'string', 'max:255'],
             'contact_person_phone' => ['nullable', 'string', 'max:30'],
             'contact_person_email' => ['nullable', 'email', 'max:255'],
-            'opening_balance' => ['nullable', 'numeric', 'min:0'],
+            'opening_balance' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'opening_balance_account_id' => [
                 Rule::requiredIf(fn () => $this->input('supplier_type') === Supplier::TYPE_SERVICE && (float) $this->input('opening_balance', 0) > 0),
                 'nullable',

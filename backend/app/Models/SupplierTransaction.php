@@ -40,6 +40,14 @@ class SupplierTransaction extends Model
     }
 
     /**
+     * The account a manual Purchase entry debits against Accounts Payable.
+     */
+    public function offsetAccount(): BelongsTo
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'offset_account_id');
+    }
+
+    /**
      * The supplier payment that posted this entry, if any.
      */
     public function supplierPayment(): HasOne

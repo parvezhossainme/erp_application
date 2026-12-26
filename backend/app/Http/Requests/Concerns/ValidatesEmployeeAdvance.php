@@ -4,6 +4,7 @@ namespace App\Http\Requests\Concerns;
 
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
+use App\Rules\MonetaryAmount;
 use App\Services\LedgerPostingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\Validator;
@@ -26,10 +27,10 @@ trait ValidatesEmployeeAdvance
             'advance_date' => ['required', 'date'],
             // The cash/bank account the advance is paid from.
             'payment_account_id' => ['required', 'integer', Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at'), new Approved(ChartOfAccount::class)],
-            'amount' => ['required', 'numeric', 'min:1', 'max:9999999999'],
+            'amount' => ['required', 'numeric', 'min:1', new MonetaryAmount],
             'installment_count' => ['required', 'integer', 'min:1', 'max:120'],
             // Defaults to amount / installment count when left out.
-            'installment_amount' => ['nullable', 'numeric', 'gt:0', 'lte:amount'],
+            'installment_amount' => ['nullable', 'numeric', 'gt:0', 'lte:amount', new MonetaryAmount],
             'deduction_start_month' => ['required', 'date_format:Y-m'],
             'purpose' => ['nullable', 'string', 'max:150'],
             'remarks' => ['nullable', 'string', 'max:1000'],
