@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\LedgerPostingService;
 use Database\Seeders\ChartOfAccountSeeder;
+use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
@@ -28,6 +29,8 @@ beforeEach(function () {
     $this->revenue = ChartOfAccount::query()->where('account_number', '4110')->first();
     $this->actor = adminUser();
 });
+
+afterEach(fn () => Carbon::setTestNow());
 
 /**
  * Posts an income or expense entry through the API.
@@ -333,13 +336,15 @@ describe('dashboard', function () {
     });
 
     it('summarizes expenses, collections, and work orders for today, month, and year', function () {
+        Carbon::setTestNow(Carbon::create(2026, 6, 15, 12));
+
         IncomeExpenseTransaction::factory()->create([
             'amount' => 120,
             'transaction_date' => today()->toDateString(),
         ]);
         IncomeExpenseTransaction::factory()->create([
             'amount' => 200,
-            'transaction_date' => today()->subMonth()->toDateString(),
+            'transaction_date' => today()->subDays(5)->toDateString(),
         ]);
         IncomeExpenseTransaction::factory()->create([
             'amount' => 500,
@@ -352,7 +357,7 @@ describe('dashboard', function () {
         ]);
         CustomerTransaction::factory()->payment()->create([
             'credit' => 150,
-            'transaction_date' => today()->subMonth()->toDateString(),
+            'transaction_date' => today()->subDays(5)->toDateString(),
         ]);
         CustomerTransaction::factory()->payment()->create([
             'credit' => 999,
@@ -369,7 +374,7 @@ describe('dashboard', function () {
             'total_amount' => 1000,
         ]);
         WorkOrder::factory()->create([
-            'issue_date' => today()->subMonth()->toDateString(),
+            'issue_date' => today()->subDays(5)->toDateString(),
             'total_amount' => 2000,
         ]);
         WorkOrder::factory()->create([
@@ -377,9 +382,10 @@ describe('dashboard', function () {
             'total_amount' => 4000,
         ]);
 
-        expect(IncomeExpenseTransaction::query()
+        expect((float) IncomeExpenseTransaction::query()
             ->where('type', 'expense')
-            ->whereBetween('transaction_date', [today()->startOfYear()->toDateString(), today()->toDateString()])
+            ->whereDate('transaction_date', '>=', today()->startOfYear()->toDateString())
+            ->whereDate('transaction_date', '<=', today()->toDateString())
             ->sum('amount'))->toBe(320.0);
 
         $this->actingAs($this->actor, 'sanctum')

@@ -42,23 +42,37 @@ class StoreChartOfAccountRequest extends FormRequest
     }
 
     /**
-     * A child account must hang under an open account of its own type.
+     * A child account must hang under an open account of its own type, and an
+     * opening balance can only belong to a transaction account and be payable
+     * to the paisa.
      */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            if ($validator->errors()->hasAny(['parent_id', 'account_type_id']) || ! $this->filled('parent_id')) {
+            if (! $validator->errors()->hasAny(['parent_id', 'account_type_id']) && $this->filled('parent_id')) {
+                $parent = ChartOfAccount::find($this->input('parent_id'));
+
+                if ($parent->is_closed) {
+                    $validator->errors()->add('parent_id', __('A closed account cannot have child accounts.'));
+                }
+
+                if ($this->filled('account_type_id') && (int) $this->input('account_type_id') !== $parent->account_type_id) {
+                    $validator->errors()->add('account_type_id', __('A child account must have the same type as its parent.'));
+                }
+            }
+
+            if ($validator->errors()->has('opening_balance')) {
                 return;
             }
 
-            $parent = ChartOfAccount::find($this->input('parent_id'));
+            $openingBalance = (float) $this->input('opening_balance', 0);
 
-            if ($parent->is_closed) {
-                $validator->errors()->add('parent_id', __('A closed account cannot have child accounts.'));
+            if ($openingBalance > 0 && ! $this->boolean('is_transaction')) {
+                $validator->errors()->add('opening_balance', __('Only a transaction account can have an opening balance.'));
             }
 
-            if ($this->filled('account_type_id') && (int) $this->input('account_type_id') !== $parent->account_type_id) {
-                $validator->errors()->add('account_type_id', __('A child account must have the same type as its parent.'));
+            if (abs(round($openingBalance, 2) - $openingBalance) > 0.0000001) {
+                $validator->errors()->add('opening_balance', __('Opening balance cannot have fractions smaller than one paisa.'));
             }
         });
     }

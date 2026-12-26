@@ -329,6 +329,126 @@ describe('store opening balance', function () {
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['opening_balance']]);
     });
+
+    it('rejects an opening balance on a non-transaction account', function () {
+        $actor = adminUser();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Group With Balance',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => false,
+                'opening_balance' => 100,
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['opening_balance']]);
+    });
+
+    it('rejects an opening balance with fractions smaller than one paisa', function () {
+        $actor = adminUser();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Sub-cent Balance',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => true,
+                'opening_balance' => 100.005,
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['opening_balance']]);
+    });
+});
+
+describe('approval lifecycle', function () {
+    it('approves a zero-balance account without posting a journal entry', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Zero Balance Account',
+                'account_number' => '9930',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => true,
+                'opening_balance' => 0,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.approved_at', null)
+            ->assertJsonPath('data.balance', 0);
+
+        $account = ChartOfAccount::find($response->json('data.id'));
+        expect($account->isApproved())->toBeFalse()
+            ->and(AccountTransaction::query()->whereMorphedTo('source', $account)->exists())->toBeFalse();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$account->id}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.approved_by', $actor->id)
+            ->assertJsonPath('data.balance', 0);
+
+        $account->refresh();
+        expect($account->isApproved())->toBeTrue()
+            ->and((float) $account->balance)->toBe(0.0)
+            ->and(AccountTransaction::query()->whereMorphedTo('source', $account)->exists())->toBeFalse();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$account->id}/approve")
+            ->assertStatus(422);
+
+        assertTrialBalanceBalanced();
+        assertLedgerAuditClean();
+    });
+
+    it('posts the opening balance on approval and shows it in the account list', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Approved Opening Account',
+                'account_number' => '9931',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => true,
+                'opening_balance' => 1250.50,
+                'opening_date' => '2026-01-15',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.approved_at', null)
+            ->assertJsonPath('data.balance', 0);
+
+        $account = ChartOfAccount::find($response->json('data.id'));
+        expect(AccountTransaction::query()->whereMorphedTo('source', $account)->exists())->toBeFalse();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$account->id}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.approved_by', $actor->id);
+
+        $account->refresh();
+        assertActiveEntryLines($account, ['9931' => [1250.5, 0], '3110' => [0, 1250.5]]);
+        expect((float) $account->balance)->toBe(1250.5);
+
+        $this->actingAs($actor, 'sanctum')
+            ->getJson('/api/ledger-accounts?search=Approved%20Opening%20Account')
+            ->assertOk()
+            ->assertJsonPath('data.accounts.0.account_number', '9931')
+            ->assertJsonPath('data.accounts.0.approved_by', $actor->id)
+            ->assertJsonPath('data.accounts.0.balance', 1250.5);
+
+        assertTrialBalanceBalanced();
+        assertLedgerAuditClean();
+    });
+
+    it('requires the approve permission to approve an account', function () {
+        $account = ChartOfAccount::factory()->pending()->create();
+        $actor = User::factory()->create();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$account->id}/approve")
+            ->assertForbidden();
+
+        expect($account->fresh()->isApproved())->toBeFalse();
+    });
 });
 
 describe('next account number', function () {

@@ -407,18 +407,22 @@ class AccountReportService
             $activity[$period] = [
                 'expense' => round((float) IncomeExpenseTransaction::query()
                     ->where('type', 'expense')
-                    ->whereBetween('transaction_date', [$start, $end])
+                    ->whereDate('transaction_date', '>=', $start)
+                    ->whereDate('transaction_date', '<=', $end)
                     ->sum('amount'), 2),
                 'collection' => round((float) CustomerTransaction::query()
                     ->where('transaction_type', CustomerTransaction::TYPE_PAYMENT_RECEIVED)
                     ->where('status', true)
-                    ->whereBetween('transaction_date', [$start, $end])
+                    ->whereDate('transaction_date', '>=', $start)
+                    ->whereDate('transaction_date', '<=', $end)
                     ->sum('credit'), 2),
                 'work_orders_count' => WorkOrder::query()
-                    ->whereBetween('issue_date', [$start, $end])
+                    ->whereDate('issue_date', '>=', $start)
+                    ->whereDate('issue_date', '<=', $end)
                     ->count(),
                 'work_orders_amount' => round((float) WorkOrder::query()
-                    ->whereBetween('issue_date', [$start, $end])
+                    ->whereDate('issue_date', '>=', $start)
+                    ->whereDate('issue_date', '<=', $end)
                     ->sum('total_amount'), 2),
             ];
         }
