@@ -9,6 +9,24 @@ use Illuminate\Database\Seeder;
 class ChartOfAccountSeeder extends Seeder
 {
     /**
+     * Predefined ledger accounts that are not part of the previous
+     * dev-phme chart, seeded inactive until they are needed.
+     *
+     * @var array<int, string>
+     */
+    protected array $inactiveLedgers = [
+        '1120', '1140', '1160', '1180', '1192', '1193', '1195', '1196', '1197',
+        '1210', '1220', '1230', '1250', '1260', '1270', '1280', '1290', '1291', '1292', '1293', '1294',
+        '2130', '2140', '2150', '2160', '2180', '2191', '2192', '2193', '2194', '2195',
+        '2220', '2230', '2240', '2250', '2260',
+        '3120', '3130', '3140', '3220', '3240',
+        '4130', '4140', '4150', '4160', '4210', '4220', '4230',
+        '5110', '5130', '5140', '5150', '5160',
+        '5270', '5280', '5290', '5291', '5292', '5293', '5294', '5295', '5296',
+        '5320', '5330', '5340', '5410', '5420', '5430',
+    ];
+
+    /**
      * Main account groups.
      *
      * @var array<int, array{number: string, name: string, type: int}>
@@ -301,6 +319,7 @@ class ChartOfAccountSeeder extends Seeder
                 'account_type_id' => $accountTypeId,
                 'parent_id' => $parent?->id,
                 'opening_date' => today(),
+                'active_status' => ! in_array($number, $this->inactiveLedgers, true),
                 'is_transaction' => $isTransaction,
                 'is_predefined' => true,
             ],
