@@ -59,6 +59,13 @@ class PurchaseOrderController extends Controller
         return ApiResponse::success(new PurchaseOrderResource($order), __('Purchase order approved successfully.'));
     }
 
+    public function cancel(PurchaseOrder $purchaseOrder): JsonResponse
+    {
+        $order = $this->purchaseOrderService->cancel($purchaseOrder);
+
+        return ApiResponse::success(new PurchaseOrderResource($order), __('Purchase order cancelled successfully.'));
+    }
+
     public function receive(ReceivePurchaseOrderRequest $request, PurchaseOrder $purchaseOrder): JsonResponse
     {
         $receipt = $this->purchaseOrderService->receive($purchaseOrder, $request->validated());

@@ -26,7 +26,7 @@ class MaterialRequestItem extends Model
     /**
      * What the request's purchase orders ordered of this item, in SQL.
      */
-    private const ORDERED_SQL = '(select coalesce(sum(purchase_order_items.quantity), 0) from purchase_order_items join purchase_orders on purchase_orders.id = purchase_order_items.purchase_order_id where purchase_orders.material_request_id = material_request_items.material_request_id and purchase_order_items.item_id = material_request_items.item_id)';
+    private const ORDERED_SQL = '(select coalesce(sum(purchase_order_items.quantity), 0) from purchase_order_items join purchase_orders on purchase_orders.id = purchase_order_items.purchase_order_id where purchase_orders.material_request_id = material_request_items.material_request_id and purchase_orders.status <> \'cancelled\' and purchase_order_items.item_id = material_request_items.item_id)';
 
     /**
      * The approved quantity covered by purchase orders raised against the
@@ -38,7 +38,9 @@ class MaterialRequestItem extends Model
         return Attribute::get(function () {
             $ordered = $this->attributes['ordered_qty'] ?? PurchaseOrderItem::query()
                 ->where('item_id', $this->item_id)
-                ->whereRelation('purchaseOrder', 'material_request_id', $this->material_request_id)
+                ->whereHas('purchaseOrder', fn (Builder $query) => $query
+                    ->where('material_request_id', $this->material_request_id)
+                    ->where('status', '!=', PurchaseOrder::STATUS_CANCELLED))
                 ->sum('quantity');
 
             return round(min((float) $this->approved_qty, (float) $ordered), 3);

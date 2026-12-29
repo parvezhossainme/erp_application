@@ -38,12 +38,14 @@ class InventoryAsset extends Model
         self::STATUS_DISPOSED,
     ];
 
+    public const CONDITION_DAMAGED = 'damaged';
+
     public const CONDITION_BEYOND_REPAIR = 'beyond_repair';
 
     /**
      * @var array<int, string>
      */
-    public const CONDITIONS = ['new', 'good', 'fair', 'damaged', self::CONDITION_BEYOND_REPAIR];
+    public const CONDITIONS = ['new', 'good', 'fair', self::CONDITION_DAMAGED, self::CONDITION_BEYOND_REPAIR];
 
     protected $guarded = [];
 
@@ -113,7 +115,9 @@ class InventoryAsset extends Model
      */
     public static function statusForCondition(string $condition): string
     {
-        return $condition === self::CONDITION_BEYOND_REPAIR ? self::STATUS_DAMAGED : self::STATUS_IN_STOCK;
+        return in_array($condition, [self::CONDITION_DAMAGED, self::CONDITION_BEYOND_REPAIR], true)
+            ? self::STATUS_DAMAGED
+            : self::STATUS_IN_STOCK;
     }
 
     public function scopeSearch(Builder $query, string $search): Builder

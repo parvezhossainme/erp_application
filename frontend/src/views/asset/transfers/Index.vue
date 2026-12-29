@@ -244,7 +244,9 @@ const statuses = computed(() => payload.value.statuses || [])
 /* ---------- workflow: requested -> approved -> in transit -> received ---------- */
 const ACTIONS = [
     { key: 'approve', status: 'requested', permission: 'inventory-transfers.approve', label: 'Approve', confirm: 'Approve this transfer?' },
+    { key: 'cancel', status: 'requested', permission: 'inventory-transfers.approve', label: 'Cancel', confirm: 'Cancel this transfer?' },
     { key: 'dispatch', status: 'approved', permission: 'inventory-transfers.dispatch', label: 'Dispatch', confirm: 'Dispatch this transfer? Stock will leave the source store.' },
+    { key: 'cancel', status: 'approved', permission: 'inventory-transfers.approve', label: 'Cancel', confirm: 'Cancel this transfer?' },
     { key: 'receive', status: 'in_transit', permission: 'inventory-transfers.receive', label: 'Receive', confirm: 'Receive this transfer into the destination store?' },
 ]
 

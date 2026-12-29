@@ -18,6 +18,8 @@ class MaterialRequest extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    public const STATUS_CANCELLED = 'cancelled';
+
     /**
      * @var array<int, string>
      */
@@ -27,6 +29,7 @@ class MaterialRequest extends Model
         self::STATUS_PARTIALLY_PURCHASED,
         self::STATUS_PURCHASED,
         self::STATUS_REJECTED,
+        self::STATUS_CANCELLED,
     ];
 
     /**

@@ -201,6 +201,10 @@
                         {{ $t('Approve') }}
                     </v-btn>
                 </template>
+                <v-btn v-if="viewing.status === 'approved' && can(['material-requests.approve'])"
+                    class="text-none text-white" color="red-darken-2" rounded="0" variant="flat" @click="cancelRequest">
+                    {{ $t('Cancel Request') }}
+                </v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>
@@ -309,6 +313,13 @@ const reject = async () => {
     afterAction(await confirmWorkflowAction(
         `/api/asset/material-requests/${viewing.value.id}/reject`,
         t('Reject this material request?'),
+    ))
+}
+
+const cancelRequest = async () => {
+    afterAction(await confirmWorkflowAction(
+        `/api/asset/material-requests/${viewing.value.id}/cancel`,
+        t('Cancel this material request? It can no longer be ordered against.'),
     ))
 }
 

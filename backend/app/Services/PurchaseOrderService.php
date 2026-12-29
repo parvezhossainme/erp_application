@@ -107,6 +107,28 @@ class PurchaseOrderService
         return $order->load(['supplier', 'materialRequest', 'items.item', 'approver']);
     }
 
+    public function cancel(PurchaseOrder $order): PurchaseOrder
+    {
+        return DB::transaction(function () use ($order) {
+            $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
+
+            if (! in_array($order->status, [PurchaseOrder::STATUS_SUBMITTED, PurchaseOrder::STATUS_APPROVED], true)
+                || $order->receipts()->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => __('Only a purchase order with no received goods can be cancelled.'),
+                ]);
+            }
+
+            $order->update(['status' => PurchaseOrder::STATUS_CANCELLED]);
+
+            if ($order->materialRequest) {
+                $this->materialRequestService->recordPurchase($order->materialRequest);
+            }
+
+            return $order->load(['supplier', 'materialRequest', 'items.item', 'approver']);
+        });
+    }
+
     /**
      * Receives goods against the order into a store (a GRN).
      *

@@ -79,4 +79,13 @@ class MaterialRequestController extends Controller
 
         return ApiResponse::success(new MaterialRequestResource($materialRequest), __('Material request rejected.'));
     }
+
+    public function cancel(Request $request, MaterialRequest $materialRequest): JsonResponse
+    {
+        $remarks = $request->validate(['remarks' => ['nullable', 'string']])['remarks'] ?? null;
+
+        $materialRequest = $this->materialRequestService->cancel($materialRequest, $remarks);
+
+        return ApiResponse::success(new MaterialRequestResource($materialRequest), __('Material request cancelled.'));
+    }
 }

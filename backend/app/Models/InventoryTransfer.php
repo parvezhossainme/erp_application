@@ -16,6 +16,8 @@ class InventoryTransfer extends Model
 
     public const STATUS_RECEIVED = 'received';
 
+    public const STATUS_CANCELLED = 'cancelled';
+
     /**
      * @var array<int, string>
      */
@@ -24,6 +26,7 @@ class InventoryTransfer extends Model
         self::STATUS_APPROVED,
         self::STATUS_IN_TRANSIT,
         self::STATUS_RECEIVED,
+        self::STATUS_CANCELLED,
     ];
 
     protected $guarded = [];

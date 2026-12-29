@@ -3,10 +3,13 @@
 use App\Models\AssetAssignment;
 use App\Models\Employee;
 use App\Models\InventoryAsset;
+use App\Models\InventoryDisposal;
 use App\Models\InventoryStock;
+use App\Models\InventoryTransfer;
 use App\Models\InventoryUnit;
 use App\Models\InventoryWarehouse;
 use App\Models\ItemName;
+use App\Models\MaterialRequest;
 use App\Models\MaterialRequestItem;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
@@ -250,6 +253,99 @@ describe('procurement', function () {
             ->assertForbidden();
     });
 
+    it('cancels a purchase order and reopens its material request', function () {
+        $actor = adminUser();
+        $store = InventoryWarehouse::factory()->projectStore()->create();
+        $item = ItemName::factory()->nonAsset()->create();
+
+        $request = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/material-requests', [
+                'warehouse_id' => $store->id,
+                'priority' => 'normal',
+                'items' => [['item_id' => $item->item_id, 'requested_qty' => 10]],
+            ])
+            ->assertCreated()
+            ->json('data');
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/material-requests/{$request['id']}/approve", [
+                'items' => [['id' => $request['items'][0]['id'], 'approved_qty' => 10]],
+            ])
+            ->assertOk();
+
+        $orderId = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/purchase-orders', [
+                'supplier_id' => Supplier::factory()->create()->id,
+                'material_request_id' => $request['id'],
+                'purchase_date' => '2026-10-12',
+                'items' => [['item_id' => $item->item_id, 'quantity' => 10, 'unit_price' => 100]],
+            ])
+            ->assertCreated()
+            ->json('data.id');
+        $this->actingAs($actor, 'sanctum')->postJson("/api/asset/purchase-orders/{$orderId}/approve")->assertOk();
+        $order = PurchaseOrder::with('items')->findOrFail($orderId);
+        $linkedRequest = MaterialRequest::findOrFail($request['id']);
+        expect($linkedRequest->status)->toBe(MaterialRequest::STATUS_PURCHASED);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/purchase-orders/{$order->id}/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.status', PurchaseOrder::STATUS_CANCELLED);
+
+        expect($linkedRequest->fresh()->status)->toBe(MaterialRequest::STATUS_APPROVED)
+            ->and(MaterialRequestItem::find($request['items'][0]['id'])->purchased_qty)->toBe(0.0);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/purchase-orders/{$order->id}/receive", [
+                'warehouse_id' => $store->id,
+                'items' => [['purchase_order_item_id' => $order->items->first()->id, 'quantity' => 1]],
+            ])
+            ->assertUnprocessable();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/purchase-orders/{$order->id}/cancel")
+            ->assertUnprocessable();
+    });
+
+    it('refuses to cancel a purchase order after goods were received', function () {
+        $actor = adminUser();
+        $item = ItemName::factory()->nonAsset()->create();
+        $order = receiveIntoStore($actor, InventoryWarehouse::factory()->create(), $item, 5);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/purchase-orders/{$order->id}/cancel")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status'], 'data');
+    });
+
+    it('cancels an approved material request with no purchase orders', function () {
+        $actor = adminUser();
+        $store = InventoryWarehouse::factory()->projectStore()->create();
+        $item = ItemName::factory()->nonAsset()->create();
+        $request = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/material-requests', [
+                'warehouse_id' => $store->id,
+                'priority' => 'normal',
+                'items' => [['item_id' => $item->item_id, 'requested_qty' => 5]],
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/material-requests/{$request['id']}/cancel")
+            ->assertUnprocessable();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/material-requests/{$request['id']}/approve", [
+                'items' => [['id' => $request['items'][0]['id'], 'approved_qty' => 5]],
+            ])
+            ->assertOk();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/material-requests/{$request['id']}/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.status', MaterialRequest::STATUS_CANCELLED);
+    });
+
     it('refuses to receive an order that is not approved', function () {
         $actor = adminUser();
         $item = ItemName::factory()->nonAsset()->create();
@@ -386,6 +482,54 @@ describe('transfers', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.0.quantity'], 'data');
     });
+
+    it('rejects a fractional quantity of a serial-tracked item', function () {
+        $actor = adminUser();
+        $center = InventoryWarehouse::factory()->create();
+        $laptop = ItemName::factory()->create();
+        receiveIntoStore($actor, $center, $laptop, 2, ['SN-1', 'SN-2']);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/transfers', [
+                'from_warehouse_id' => $center->id,
+                'to_warehouse_id' => InventoryWarehouse::factory()->create()->id,
+                'items' => [['item_id' => $laptop->item_id, 'quantity' => 1.5]],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.quantity'], 'data');
+    });
+
+    it('cancels a transfer before dispatch and refuses one in transit', function () {
+        $actor = adminUser();
+        $center = InventoryWarehouse::factory()->create();
+        $project = InventoryWarehouse::factory()->create();
+        $item = ItemName::factory()->nonAsset()->create();
+        receiveIntoStore($actor, $center, $item, 5);
+        $transfer = InventoryTransfer::create([
+            'transfer_no' => 'TR-TEST-1',
+            'from_warehouse_id' => $center->id,
+            'to_warehouse_id' => $project->id,
+            'transfer_date' => '2026-10-12',
+            'status' => InventoryTransfer::STATUS_REQUESTED,
+        ]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/transfers/{$transfer->id}/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.status', InventoryTransfer::STATUS_CANCELLED);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/transfers/{$transfer->id}/cancel")
+            ->assertUnprocessable();
+
+        $transfer->update(['status' => InventoryTransfer::STATUS_IN_TRANSIT]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/transfers/{$transfer->id}/cancel")
+            ->assertUnprocessable();
+
+        expect(stockOf($center, $item))->toBe(5.0);
+    });
 });
 
 describe('custody', function () {
@@ -468,6 +612,67 @@ describe('custody', function () {
         expect(stockOf($store, $item))->toBe(7.0);
     });
 
+    it('rejects a partial return of a serial-tracked item', function () {
+        $actor = adminUser();
+        $store = InventoryWarehouse::factory()->create();
+        $item = ItemName::factory()->nonAsset()->create(['track_type' => ItemName::TRACK_SERIAL]);
+        $employee = Employee::factory()->create();
+        receiveIntoStore($actor, $store, $item, 1, ['SN-1']);
+        $serial = $item->serials()->firstOrFail();
+
+        $issueId = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/employee-inventory/issue', [
+                'warehouse_id' => $store->id,
+                'employee_id' => $employee->id,
+                'item_id' => $item->item_id,
+                'quantity' => 1,
+                'serial_id' => $serial->id,
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/employee-inventory/{$issueId}/return", [
+                'quantity' => 0.5,
+                'destination_warehouse_id' => $store->id,
+                'condition' => 'good',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['quantity'], 'data');
+
+        expect($serial->fresh()->status)->toBe(InventoryAsset::STATUS_ASSIGNED)
+            ->and($serial->fresh()->current_employee_id)->toBe($employee->id)
+            ->and(stockOf($store, $item))->toBe(0.0);
+    });
+
+    it('marks an asset returned as damaged and blocks re-assigning it', function () {
+        $actor = adminUser();
+        $store = InventoryWarehouse::factory()->create();
+        $item = ItemName::factory()->create();
+        $employee = Employee::factory()->create();
+        receiveIntoStore($actor, $store, $item, 1, ['SN-1']);
+        $asset = InventoryAsset::firstOrFail();
+
+        $assignmentId = $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/assets/{$asset->id}/assign", ['employee_id' => $employee->id])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/asset-assignments/{$assignmentId}/return", [
+                'destination_warehouse_id' => $store->id,
+                'condition' => 'damaged',
+            ])
+            ->assertOk();
+
+        expect($asset->fresh()->serial->status)->toBe(InventoryAsset::STATUS_DAMAGED)
+            ->and(stockOf($store, $item))->toBe(1.0);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/asset/assets/{$asset->id}/assign", ['employee_id' => $employee->id])
+            ->assertUnprocessable();
+    });
+
     it('sends asset items through the asset register instead of employee issue', function () {
         $actor = adminUser();
         $store = InventoryWarehouse::factory()->create();
@@ -487,6 +692,72 @@ describe('custody', function () {
 });
 
 describe('disposal', function () {
+    it('rejects a draft disposal whose serial or quantity is not held in the store', function () {
+        $actor = adminUser();
+        $store = InventoryWarehouse::factory()->create();
+        $laptop = ItemName::factory()->create();
+        $otherLaptop = ItemName::factory()->create();
+        $cement = ItemName::factory()->nonAsset()->create();
+        receiveIntoStore($actor, $store, $laptop, 1, ['SN-1']);
+        receiveIntoStore($actor, $store, $otherLaptop, 1, ['SN-2']);
+        receiveIntoStore($actor, $store, $cement, 2);
+        $otherSerial = $otherLaptop->serials()->firstOrFail();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/disposals', [
+                'warehouse_id' => $store->id,
+                'reason' => 'Broken screen',
+                'items' => [['item_id' => $laptop->item_id, 'quantity' => 1, 'serial_id' => $otherSerial->id]],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.serial_id'], 'data');
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/disposals', [
+                'warehouse_id' => $store->id,
+                'reason' => 'Damaged bags',
+                'items' => [['item_id' => $cement->item_id, 'quantity' => 3]],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['items'], 'data');
+
+        expect(InventoryDisposal::count())->toBe(0);
+    });
+
+    it('deletes a draft disposal but not an approved one', function () {
+        $actor = adminUser();
+        $store = InventoryWarehouse::factory()->create();
+        $item = ItemName::factory()->create();
+        receiveIntoStore($actor, $store, $item, 1, ['SN-1']);
+        $asset = InventoryAsset::firstOrFail();
+
+        $disposalId = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/disposals', [
+                'warehouse_id' => $store->id,
+                'reason' => 'Broken screen',
+                'items' => [['item_id' => $item->item_id, 'quantity' => 1, 'serial_id' => $asset->serial_id]],
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actingAs($actor, 'sanctum')->deleteJson("/api/asset/disposals/{$disposalId}")->assertOk();
+
+        expect(InventoryDisposal::find($disposalId))->toBeNull();
+
+        $approvedId = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/asset/disposals', [
+                'warehouse_id' => $store->id,
+                'reason' => 'Broken screen',
+                'items' => [['item_id' => $item->item_id, 'quantity' => 1, 'serial_id' => $asset->serial_id]],
+            ])
+            ->assertCreated()
+            ->json('data.id');
+        $this->actingAs($actor, 'sanctum')->postJson("/api/asset/disposals/{$approvedId}/approve")->assertOk();
+
+        $this->actingAs($actor, 'sanctum')->deleteJson("/api/asset/disposals/{$approvedId}")->assertUnprocessable();
+        expect(InventoryDisposal::find($approvedId))->not->toBeNull();
+    });
+
     it('writes stock off only after approval', function () {
         $actor = adminUser();
         $store = InventoryWarehouse::factory()->create();

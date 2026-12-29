@@ -140,19 +140,46 @@ class MaterialRequestService
         return $materialRequest->load(['warehouse', 'workOrder', 'items.item', 'approver']);
     }
 
+    public function cancel(MaterialRequest $materialRequest, ?string $remarks = null): MaterialRequest
+    {
+        if ($materialRequest->status !== MaterialRequest::STATUS_APPROVED) {
+            throw ValidationException::withMessages([
+                'status' => __('Only an approved material request can be cancelled.'),
+            ]);
+        }
+
+        if ($materialRequest->purchaseOrders()->exists()) {
+            throw ValidationException::withMessages([
+                'status' => __('This material request has purchase orders; cancel them first.'),
+            ]);
+        }
+
+        $materialRequest->update([
+            'status' => MaterialRequest::STATUS_CANCELLED,
+            'remarks' => $remarks ?? $materialRequest->remarks,
+        ]);
+
+        return $materialRequest->load(['warehouse', 'workOrder', 'items.item', 'approver']);
+    }
+
     /**
      * Move the request to (partially) purchased once a purchase order was
      * raised against it. What each line has purchased comes from the
-     * request's purchase orders.
+     * request's (non-cancelled) purchase orders.
      */
     public function recordPurchase(MaterialRequest $materialRequest): void
     {
-        $fullyPurchased = $materialRequest->items()->withOrderedQuantity()->get()
-            ->every(fn ($item) => $item->purchased_qty >= (float) $item->approved_qty);
+        $items = $materialRequest->items()->withOrderedQuantity()->get();
+        $approvedLines = $items->filter(fn ($item) => (float) $item->approved_qty > 0);
+        $fullyPurchased = $approvedLines->isNotEmpty()
+            && $approvedLines->every(fn ($item) => $item->purchased_qty >= (float) $item->approved_qty);
+        $anyPurchased = $items->contains(fn ($item) => $item->purchased_qty > 0);
 
-        $materialRequest->update([
-            'status' => $fullyPurchased ? MaterialRequest::STATUS_PURCHASED : MaterialRequest::STATUS_PARTIALLY_PURCHASED,
-        ]);
+        $status = $fullyPurchased
+            ? MaterialRequest::STATUS_PURCHASED
+            : ($anyPurchased ? MaterialRequest::STATUS_PARTIALLY_PURCHASED : MaterialRequest::STATUS_APPROVED);
+
+        $materialRequest->update(['status' => $status]);
     }
 
     private function ensureSubmitted(MaterialRequest $materialRequest): void

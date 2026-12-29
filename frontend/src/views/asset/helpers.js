@@ -133,6 +133,35 @@ export const confirmWorkflowAction = async (url, text, payload = {}) => {
     return null
 }
 
+// Asks for confirmation, then DELETEs a record (e.g. a draft disposal).
+// Resolves to true when the delete succeeded.
+export const confirmDeleteAction = async (url, text) => {
+    const result = await Swal.fire({
+        title: t('Are you sure?'),
+        text,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: t('common.yes'),
+        cancelButtonText: t('Cancel'),
+    })
+
+    if (!result.isConfirmed) return false
+
+    try {
+        const { data } = await axios.delete(url)
+        if (data.success) {
+            toast.success(data.message)
+            return true
+        }
+    } catch (err) {
+        const errors = err.response?.data?.data
+        const firstError = errors && typeof errors === 'object' ? Object.values(errors).flat()[0] : null
+        toast.error(firstError || err.response?.data?.message || t('common.somethingWentWrong'))
+    }
+
+    return false
+}
+
 // Asks for confirmation, then flips an active record to inactive (or back).
 // Resolves to true when the status was changed.
 export const confirmStatusChange = async (url, isActive, name) => {

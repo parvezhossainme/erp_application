@@ -104,6 +104,12 @@ class EmployeeInventoryService
                 ]);
             }
 
+            if ($issued->serial_id && $quantity != 1) {
+                throw ValidationException::withMessages([
+                    'quantity' => __('A serial-tracked item must be returned as a whole unit.'),
+                ]);
+            }
+
             if ($quantity > $issued->outstandingQuantity()) {
                 throw ValidationException::withMessages([
                     'quantity' => __('Return quantity cannot exceed the :quantity still held.', ['quantity' => $issued->outstandingQuantity()]),

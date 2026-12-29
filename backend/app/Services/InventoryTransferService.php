@@ -42,7 +42,15 @@ class InventoryTransferService
     public function create(array $data): InventoryTransfer
     {
         return DB::transaction(function () use ($data) {
+            $items = ItemName::query()->whereIn('item_id', array_column($data['items'], 'item_id'))->get()->keyBy('item_id');
+
             foreach ($data['items'] as $index => $line) {
+                if ($items->get($line['item_id'])?->isSerialTracked() && floor((float) $line['quantity']) != (float) $line['quantity']) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.quantity" => __('Serial-tracked items must be transferred in whole units.'),
+                    ]);
+                }
+
                 if ($this->stockService->available($data['from_warehouse_id'], $line['item_id']) < (float) $line['quantity']) {
                     throw ValidationException::withMessages([
                         "items.{$index}.quantity" => __('Insufficient stock in the source store.'),
@@ -111,6 +119,21 @@ class InventoryTransferService
         });
     }
 
+    public function cancel(InventoryTransfer $transfer): InventoryTransfer
+    {
+        $transfer = InventoryTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
+
+        if (! in_array($transfer->status, [InventoryTransfer::STATUS_REQUESTED, InventoryTransfer::STATUS_APPROVED], true)) {
+            throw ValidationException::withMessages([
+                'status' => __('Only a transfer that has not been dispatched can be cancelled.'),
+            ]);
+        }
+
+        $transfer->update(['status' => InventoryTransfer::STATUS_CANCELLED]);
+
+        return $this->loadDetails($transfer);
+    }
+
     public function receive(InventoryTransfer $transfer): InventoryTransfer
     {
         return DB::transaction(function () use ($transfer) {
@@ -145,16 +168,24 @@ class InventoryTransferService
      */
     private function dispatchUnits(InventoryTransfer $transfer, ItemName $item, float $quantity): void
     {
+        if (floor($quantity) != $quantity) {
+            throw ValidationException::withMessages([
+                'items' => __('Serial-tracked items must be transferred in whole units.'),
+            ]);
+        }
+
+        $needed = (int) $quantity;
+
         $serials = InventoryItemSerial::query()
             ->where('item_id', $item->item_id)
             ->where('current_warehouse_id', $transfer->from_warehouse_id)
             ->where('status', InventoryAsset::STATUS_IN_STOCK)
             ->orderBy('id')
-            ->limit((int) $quantity)
+            ->limit($needed)
             ->lockForUpdate()
             ->get();
 
-        if ($serials->count() !== (int) $quantity) {
+        if ($serials->count() !== $needed) {
             throw ValidationException::withMessages([
                 'items' => __('Not enough in-stock units of :item in the source store.', ['item' => $item->item_name]),
             ]);

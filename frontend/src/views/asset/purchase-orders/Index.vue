@@ -224,6 +224,10 @@
                     class="text-none text-white" color="success" rounded="0" variant="flat" @click="approve">
                     {{ $t('Approve') }}
                 </v-btn>
+                <v-btn v-if="['submitted', 'approved'].includes(viewing.status) && can(['purchase-orders.approve'])"
+                    class="text-none text-white" color="red-darken-2" rounded="0" variant="flat" @click="cancelOrder">
+                    {{ $t('Cancel PO') }}
+                </v-btn>
                 <v-btn v-if="isReceivable && can(['purchase-orders.receive'])" class="text-none text-white"
                     color="blue-darken-4" rounded="0" variant="flat" @click="openReceive">
                     {{ $t('Receive Goods') }}
@@ -425,6 +429,17 @@ const approve = async () => {
     const updated = await confirmWorkflowAction(
         `/api/asset/purchase-orders/${viewing.value.id}/approve`,
         t('Approve this purchase order?'),
+    )
+    if (updated) {
+        await loadOrder(viewing.value.id)
+        fetchData()
+    }
+}
+
+const cancelOrder = async () => {
+    const updated = await confirmWorkflowAction(
+        `/api/asset/purchase-orders/${viewing.value.id}/cancel`,
+        t('Cancel this purchase order? It will no longer be receivable.'),
     )
     if (updated) {
         await loadOrder(viewing.value.id)

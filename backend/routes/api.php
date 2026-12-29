@@ -738,6 +738,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/material-requests/{material_request}/reject', [MaterialRequestController::class, 'reject'])
             ->name('material-requests.reject')
             ->middleware('permission:material-requests.approve');
+        Route::post('/material-requests/{material_request}/cancel', [MaterialRequestController::class, 'cancel'])
+            ->name('material-requests.cancel')
+            ->middleware('permission:material-requests.approve');
 
         Route::apiResource('purchase-orders', PurchaseOrderController::class)
             ->only(['index', 'show', 'store'])
@@ -749,6 +752,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/purchase-orders/{purchase_order}/receive', [PurchaseOrderController::class, 'receive'])
             ->name('purchase-orders.receive')
             ->middleware('permission:purchase-orders.receive');
+        Route::post('/purchase-orders/{purchase_order}/cancel', [PurchaseOrderController::class, 'cancel'])
+            ->name('purchase-orders.cancel')
+            ->middleware('permission:purchase-orders.approve');
 
         /* ---------- Stock movement ---------- */
         Route::apiResource('transfers', InventoryTransferController::class)
@@ -764,6 +770,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/transfers/{transfer}/receive', [InventoryTransferController::class, 'receive'])
             ->name('transfers.receive')
             ->middleware('permission:inventory-transfers.receive');
+        Route::post('/transfers/{transfer}/cancel', [InventoryTransferController::class, 'cancel'])
+            ->name('transfers.cancel')
+            ->middleware('permission:inventory-transfers.approve');
 
         Route::get('/stocks', [InventoryStockController::class, 'index'])
             ->name('stocks.index')
@@ -811,5 +820,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/disposals/{disposal}/dispose', [InventoryDisposalController::class, 'dispose'])
             ->name('disposals.dispose')
             ->middleware('permission:inventory-disposals.dispose');
+        Route::delete('/disposals/{disposal}', [InventoryDisposalController::class, 'destroy'])
+            ->name('disposals.destroy')
+            ->middleware('permission:inventory-disposals.create');
     });
 });

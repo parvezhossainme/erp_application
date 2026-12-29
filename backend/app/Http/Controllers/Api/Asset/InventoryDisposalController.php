@@ -48,6 +48,13 @@ class InventoryDisposalController extends Controller
         return ApiResponse::success(new InventoryDisposalResource($disposal), __('Disposal drafted successfully.'), 201);
     }
 
+    public function destroy(InventoryDisposal $disposal): JsonResponse
+    {
+        $this->disposalService->delete($disposal);
+
+        return ApiResponse::success(message: __('Disposal deleted successfully.'));
+    }
+
     public function approve(InventoryDisposal $disposal): JsonResponse
     {
         $disposal = $this->disposalService->approve($disposal);

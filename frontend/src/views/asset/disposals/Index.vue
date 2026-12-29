@@ -88,6 +88,11 @@
                                         variant="flat" @click="runAction(disposal, 'approve')">
                                         {{ $t('Approve') }}
                                     </v-btn>
+                                    <v-btn v-if="disposal.status === 'draft' && can(['inventory-disposals.create'])"
+                                        size="small" class="text-none" color="red-lighten-4" rounded="0"
+                                        variant="flat" @click="deleteDisposal(disposal)">
+                                        {{ $t('Delete') }}
+                                    </v-btn>
                                     <v-btn v-else-if="disposal.status === 'approved' && can(['inventory-disposals.dispose'])"
                                         size="small" class="text-none text-white" color="red-darken-2" rounded="0"
                                         variant="flat" @click="runAction(disposal, 'dispose')">
@@ -206,7 +211,7 @@ import { usePermission } from '@/composables/usePermission';
 import { usePaginatedFetch } from '@/composables/usePaginatedFetch';
 import { t } from '@/i18n';
 import {
-    confirmWorkflowAction, fetchSerials, fillValidationErrors, otherErrors, qty, statusClass, statusLabel,
+    confirmDeleteAction, confirmWorkflowAction, fetchSerials, fillValidationErrors, otherErrors, qty, statusClass, statusLabel,
     useInventoryLookups,
 } from '@/views/asset/helpers';
 
@@ -225,6 +230,12 @@ const runAction = async (disposal, action) => {
         : t('Dispose {no}? The stock will be written off.', { no: disposal.disposal_no })
 
     if (await confirmWorkflowAction(`/api/asset/disposals/${disposal.id}/${action}`, text)) fetchData()
+}
+
+const deleteDisposal = async (disposal) => {
+    if (await confirmDeleteAction(`/api/asset/disposals/${disposal.id}`, t('Delete draft disposal {no}?', { no: disposal.disposal_no }))) {
+        fetchData()
+    }
 }
 
 /* ---------- new disposal ---------- */

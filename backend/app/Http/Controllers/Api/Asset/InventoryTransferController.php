@@ -63,6 +63,13 @@ class InventoryTransferController extends Controller
         return ApiResponse::success(new InventoryTransferResource($transfer), __('Transfer dispatched successfully.'));
     }
 
+    public function cancel(InventoryTransfer $transfer): JsonResponse
+    {
+        $transfer = $this->transferService->cancel($transfer);
+
+        return ApiResponse::success(new InventoryTransferResource($transfer), __('Transfer cancelled successfully.'));
+    }
+
     public function receive(InventoryTransfer $transfer): JsonResponse
     {
         $transfer = $this->transferService->receive($transfer);

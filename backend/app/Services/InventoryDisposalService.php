@@ -50,6 +50,8 @@ class InventoryDisposalService
                 'created_by' => Auth::id(),
             ]);
 
+            $requestedQuantities = [];
+
             foreach ($data['items'] as $index => $line) {
                 $item = ItemName::query()->findOrFail($line['item_id']);
 
@@ -59,12 +61,34 @@ class InventoryDisposalService
                     ]);
                 }
 
+                if ($item->isSerialTracked()) {
+                    $serial = InventoryItemSerial::query()->find($line['serial_id']);
+
+                    if (! $serial || $serial->item_id !== $item->item_id || ! $serial->isAvailableIn((int) $data['warehouse_id'])) {
+                        throw ValidationException::withMessages([
+                            "items.{$index}.serial_id" => __('The selected serial is not held in the disposal store.'),
+                        ]);
+                    }
+                } else {
+                    $requestedQuantities[$item->item_id] = ($requestedQuantities[$item->item_id] ?? 0) + (float) $line['quantity'];
+                }
+
                 $disposal->items()->create([
                     'item_id' => $item->item_id,
                     'serial_id' => $item->isSerialTracked() ? $line['serial_id'] : null,
                     'quantity' => $line['quantity'],
                     'reason' => $line['reason'] ?? null,
                 ]);
+            }
+
+            foreach ($requestedQuantities as $itemId => $quantity) {
+                if ($this->stockService->available((int) $data['warehouse_id'], $itemId) < $quantity) {
+                    $item = ItemName::query()->findOrFail($itemId);
+
+                    throw ValidationException::withMessages([
+                        'items' => __('Insufficient stock of :item in the selected store.', ['item' => $item->item_name]),
+                    ]);
+                }
             }
 
             return $disposal->load(['warehouse', 'items.item', 'items.serial']);
@@ -86,6 +110,22 @@ class InventoryDisposalService
         ]);
 
         return $disposal->load(['warehouse', 'items.item', 'items.serial', 'approver']);
+    }
+
+    public function delete(InventoryDisposal $disposal): void
+    {
+        $disposal = InventoryDisposal::query()->lockForUpdate()->findOrFail($disposal->id);
+
+        if ($disposal->status !== InventoryDisposal::STATUS_DRAFT) {
+            throw ValidationException::withMessages([
+                'status' => __('Only a draft disposal can be deleted.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($disposal) {
+            $disposal->items()->delete();
+            $disposal->delete();
+        });
     }
 
     public function dispose(InventoryDisposal $disposal): InventoryDisposal
