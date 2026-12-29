@@ -7,7 +7,11 @@ use App\Models\ChartOfAccount;
 use App\Models\Customer;
 use App\Models\FundTransfer;
 use App\Models\IncomeExpenseTransaction;
+use App\Models\InventoryStock;
+use App\Models\InventoryWarehouse;
+use App\Models\ItemName;
 use App\Models\Purchase;
+use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
@@ -215,4 +219,59 @@ function approvePending(string ...$modelClasses): void
     foreach ($modelClasses ?: array_keys($approvers) as $modelClass) {
         $modelClass::query()->pendingApproval()->orderBy('id')->get()->each($approvers[$modelClass]);
     }
+}
+
+/**
+ * Creates an approved purchase order for one item.
+ */
+function approvedPurchaseOrder(User $actor, ItemName $item, float $quantity): PurchaseOrder
+{
+    $orderId = test()->actingAs($actor, 'sanctum')
+        ->postJson('/api/asset/purchase-orders', [
+            'supplier_id' => Supplier::factory()->create()->id,
+            'purchase_date' => '2026-10-12',
+            'items' => [['item_id' => $item->item_id, 'quantity' => $quantity, 'unit_price' => 1000]],
+        ])
+        ->assertCreated()
+        ->json('data.id');
+
+    test()->actingAs($actor, 'sanctum')
+        ->postJson("/api/asset/purchase-orders/{$orderId}/approve")
+        ->assertOk();
+
+    return PurchaseOrder::with('items')->findOrFail($orderId);
+}
+
+/**
+ * Receives the given quantity (or the given serial numbers) of an item into a store.
+ *
+ * @param  array<int, string>  $serials
+ */
+function receiveIntoStore(User $actor, InventoryWarehouse $store, ItemName $item, float $quantity, array $serials = []): PurchaseOrder
+{
+    $order = approvedPurchaseOrder($actor, $item, $quantity);
+
+    test()->actingAs($actor, 'sanctum')
+        ->postJson("/api/asset/purchase-orders/{$order->id}/receive", [
+            'warehouse_id' => $store->id,
+            'items' => [[
+                'purchase_order_item_id' => $order->items->first()->id,
+                'quantity' => $quantity,
+                'serials' => array_map(fn (string $serial) => ['serial_number' => $serial], $serials),
+            ]],
+        ])
+        ->assertCreated();
+
+    return $order->fresh('items');
+}
+
+/**
+ * The quantity of an item currently held in a store.
+ */
+function stockOf(InventoryWarehouse $store, ItemName $item): float
+{
+    return (float) InventoryStock::query()
+        ->where('warehouse_id', $store->id)
+        ->where('item_id', $item->item_id)
+        ->value('quantity');
 }

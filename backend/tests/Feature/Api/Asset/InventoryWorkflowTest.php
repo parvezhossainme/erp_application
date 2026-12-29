@@ -4,7 +4,6 @@ use App\Models\AssetAssignment;
 use App\Models\Employee;
 use App\Models\InventoryAsset;
 use App\Models\InventoryDisposal;
-use App\Models\InventoryStock;
 use App\Models\InventoryTransfer;
 use App\Models\InventoryUnit;
 use App\Models\InventoryWarehouse;
@@ -14,58 +13,6 @@ use App\Models\MaterialRequestItem;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\User;
-
-/**
- * Creates an approved purchase order for one item.
- */
-function approvedPurchaseOrder(User $actor, ItemName $item, float $quantity): PurchaseOrder
-{
-    $orderId = test()->actingAs($actor, 'sanctum')
-        ->postJson('/api/asset/purchase-orders', [
-            'supplier_id' => Supplier::factory()->create()->id,
-            'purchase_date' => '2026-10-12',
-            'items' => [['item_id' => $item->item_id, 'quantity' => $quantity, 'unit_price' => 1000]],
-        ])
-        ->assertCreated()
-        ->json('data.id');
-
-    test()->actingAs($actor, 'sanctum')
-        ->postJson("/api/asset/purchase-orders/{$orderId}/approve")
-        ->assertOk();
-
-    return PurchaseOrder::with('items')->findOrFail($orderId);
-}
-
-/**
- * Receives the given quantity (or the given serial numbers) of an item into a store.
- *
- * @param  array<int, string>  $serials
- */
-function receiveIntoStore(User $actor, InventoryWarehouse $store, ItemName $item, float $quantity, array $serials = []): PurchaseOrder
-{
-    $order = approvedPurchaseOrder($actor, $item, $quantity);
-
-    test()->actingAs($actor, 'sanctum')
-        ->postJson("/api/asset/purchase-orders/{$order->id}/receive", [
-            'warehouse_id' => $store->id,
-            'items' => [[
-                'purchase_order_item_id' => $order->items->first()->id,
-                'quantity' => $quantity,
-                'serials' => array_map(fn (string $serial) => ['serial_number' => $serial], $serials),
-            ]],
-        ])
-        ->assertCreated();
-
-    return $order->fresh('items');
-}
-
-function stockOf(InventoryWarehouse $store, ItemName $item): float
-{
-    return (float) InventoryStock::query()
-        ->where('warehouse_id', $store->id)
-        ->where('item_id', $item->item_id)
-        ->value('quantity');
-}
 
 describe('setup', function () {
     it('returns 403 for a user without the warehouses.view permission', function () {

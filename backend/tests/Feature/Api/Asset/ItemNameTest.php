@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\InventoryWarehouse;
 use App\Models\ItemName;
 use App\Models\ItemSubCategory;
 use App\Models\User;
@@ -50,6 +51,43 @@ describe('index', function () {
             ->getJson('/api/asset/item-names?itype_id=2&status=1')
             ->assertOk()
             ->assertJsonCount(1, 'data.item_names');
+    });
+
+    it('filters items by category, sub category and search text', function () {
+        $item = ItemName::factory()->create(['item_name' => 'Office Chair', 'item_code' => 'OC-01']);
+        $other = ItemName::factory()->create(['item_name' => 'Printer', 'item_code' => 'PR-01']);
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->getJson("/api/asset/item-names?icatg_id={$item->subCategory->icatg_id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.item_names')
+            ->assertJsonPath('data.item_names.0.item_code', 'OC-01');
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->getJson("/api/asset/item-names?iscatg_id={$other->iscatg_id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.item_names')
+            ->assertJsonPath('data.item_names.0.item_code', 'PR-01');
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->getJson('/api/asset/item-names?search=Chair')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.item_names')
+            ->assertJsonPath('data.item_names.0.item_name', 'Office Chair');
+    });
+
+    it('shows an item with its relations', function () {
+        $item = ItemName::factory()->create();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->getJson("/api/asset/item-names/{$item->item_id}")
+            ->assertOk()
+            ->assertJsonPath('data.item_id', $item->item_id)
+            ->assertJsonPath('data.iscatg_name', $item->subCategory->iscatg_name);
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->getJson("/api/asset/item-names/{$item->item_id}")
+            ->assertForbidden();
     });
 });
 
@@ -116,6 +154,14 @@ describe('store', function () {
             ->assertStatus(422)
             ->assertJsonValidationErrors(['item_code'], 'data');
     });
+
+    it('refuses creating an item without permission', function () {
+        $subCategory = ItemSubCategory::factory()->create();
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->postJson('/api/asset/item-names', itemNamePayload($subCategory))
+            ->assertForbidden();
+    });
 });
 
 describe('update', function () {
@@ -134,6 +180,57 @@ describe('update', function () {
             ->assertJsonPath('data.itype_name', 'Non-Asset');
 
         expect($item->refresh()->update_by_id)->toBe($actor->id);
+    });
+
+    it('validates update input and refuses without permission', function () {
+        $item = ItemName::factory()->create();
+        $other = ItemName::factory()->create(['item_code' => 'DUP-01']);
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->putJson("/api/asset/item-names/{$item->item_id}", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['icatg_id', 'iscatg_id', 'itype_id', 'item_name', 'item_title', 'item_code'], 'data');
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->putJson("/api/asset/item-names/{$item->item_id}", itemNamePayload($item->subCategory, [
+                'item_code' => 'DUP-01',
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['item_code'], 'data');
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->putJson("/api/asset/item-names/{$other->item_id}", itemNamePayload($other->subCategory, [
+                'item_code' => $other->item_code,
+            ]))
+            ->assertForbidden();
+    });
+
+    it('always tracks an asset item by serial', function () {
+        $item = ItemName::factory()->nonAsset()->create();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->putJson("/api/asset/item-names/{$item->item_id}", itemNamePayload($item->subCategory, [
+                'item_code' => $item->item_code,
+                'itype_id' => ItemName::TYPE_ASSET,
+                'track_type' => ItemName::TRACK_QUANTITY,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('data.track_type', ItemName::TRACK_SERIAL);
+    });
+
+    it('rejects changing the tracking type once the item has stock', function () {
+        $actor = adminUser();
+        $item = ItemName::factory()->nonAsset()->create();
+        receiveIntoStore($actor, InventoryWarehouse::factory()->create(), $item, 2);
+
+        $this->actingAs($actor, 'sanctum')
+            ->putJson("/api/asset/item-names/{$item->item_id}", itemNamePayload($item->subCategory, [
+                'item_code' => $item->item_code,
+                'itype_id' => ItemName::TYPE_NON_ASSET,
+                'track_type' => ItemName::TRACK_SERIAL,
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['track_type'], 'data');
     });
 });
 

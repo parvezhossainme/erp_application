@@ -58,6 +58,36 @@ describe('index', function () {
     });
 });
 
+it('shows a sub category and refuses mutating requests without permission', function () {
+    $subCategory = ItemSubCategory::factory()->create(['iscatg_name' => 'Chairs']);
+    $actor = User::factory()->create();
+
+    $this->actingAs(adminUser(), 'sanctum')
+        ->getJson("/api/asset/item-sub-categories/{$subCategory->iscatg_id}")
+        ->assertOk()
+        ->assertJsonPath('data.iscatg_name', 'Chairs');
+
+    $this->actingAs($actor, 'sanctum')
+        ->getJson("/api/asset/item-sub-categories/{$subCategory->iscatg_id}")
+        ->assertForbidden();
+
+    $this->actingAs($actor, 'sanctum')
+        ->postJson('/api/asset/item-sub-categories', [
+            'icatg_id' => $subCategory->icatg_id,
+            'iscatg_name' => 'Tables',
+            'iscatg_code' => 'TBL',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($actor, 'sanctum')
+        ->putJson("/api/asset/item-sub-categories/{$subCategory->iscatg_id}", [
+            'icatg_id' => $subCategory->icatg_id,
+            'iscatg_name' => 'Tables',
+            'iscatg_code' => $subCategory->iscatg_code,
+        ])
+        ->assertForbidden();
+});
+
 describe('store', function () {
     it('creates a sub category under an active category', function () {
         $actor = adminUser();
@@ -79,6 +109,13 @@ describe('store', function () {
             'status' => true,
             'create_by_id' => $actor->id,
         ]);
+    });
+
+    it('validates required fields', function () {
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/asset/item-sub-categories', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['icatg_id', 'iscatg_name', 'iscatg_code'], 'data');
     });
 
     it('rejects an inactive category', function () {

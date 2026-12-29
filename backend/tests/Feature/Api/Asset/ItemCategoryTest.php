@@ -65,6 +65,28 @@ describe('index', function () {
     });
 });
 
+it('shows a category and refuses show, store and update without permission', function () {
+    $category = ItemCategory::factory()->create(['icatg_name' => 'Furniture']);
+    $actor = User::factory()->create();
+
+    $this->actingAs(adminUser(), 'sanctum')
+        ->getJson("/api/asset/item-categories/{$category->icatg_id}")
+        ->assertOk()
+        ->assertJsonPath('data.icatg_name', 'Furniture');
+
+    $this->actingAs($actor, 'sanctum')
+        ->getJson("/api/asset/item-categories/{$category->icatg_id}")
+        ->assertForbidden();
+
+    $this->actingAs($actor, 'sanctum')
+        ->postJson('/api/asset/item-categories', ['icatg_name' => 'Tools', 'icatg_code' => 'TLS'])
+        ->assertForbidden();
+
+    $this->actingAs($actor, 'sanctum')
+        ->putJson("/api/asset/item-categories/{$category->icatg_id}", ['icatg_name' => 'Tools', 'icatg_code' => 'TLS'])
+        ->assertForbidden();
+});
+
 describe('store', function () {
     it('validates required fields', function () {
         $this->actingAs(adminUser(), 'sanctum')
@@ -120,6 +142,16 @@ describe('update', function () {
         expect($category->refresh())
             ->icatg_name->toBe('New')
             ->update_by_id->toBe($actor->id);
+    });
+
+    it('rejects a duplicate name or code on update', function () {
+        $category = ItemCategory::factory()->create(['icatg_name' => 'Furniture', 'icatg_code' => 'FUR']);
+        ItemCategory::factory()->create(['icatg_name' => 'Tools', 'icatg_code' => 'TLS']);
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->putJson("/api/asset/item-categories/{$category->icatg_id}", ['icatg_name' => 'Tools', 'icatg_code' => 'TLS'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['icatg_name', 'icatg_code'], 'data');
     });
 });
 
