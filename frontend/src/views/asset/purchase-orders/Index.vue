@@ -7,9 +7,9 @@
                 <div class="row">
                     <div class="col-md-12 mb-2">
                         <div class="row align-items-center g-2">
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <v-btn v-if="can(['purchase-orders.create'])" type="button" @click="openAddDialog"
-                                    class="text-none text-white" color="success" rounded="0" variant="flat">
+                                    height="38" class="text-none text-white" color="success" rounded="0" variant="flat">
                                     <i class="fa-solid fa-plus me-2"></i> {{ $t('New Purchase Order') }}
                                 </v-btn>
                             </div>
@@ -27,12 +27,12 @@
                                     </option>
                                 </select>
                             </div>
-                            <div class="col-md-5 d-flex gap-2">
-                                <v-btn type="button" @click="fetchData" class="text-none text-white"
+                            <div class="col-md-4 d-flex gap-2">
+                                <v-btn type="button" @click="fetchData" height="38" class="text-none text-white"
                                     color="blue-darken-3" rounded="0" variant="flat" min-width="90">
                                     {{ $t('Search') }}
                                 </v-btn>
-                                <v-btn @click.prevent="resetFilters" class="text-none" color="grey-lighten-3"
+                                <v-btn @click.prevent="resetFilters" height="38" class="text-none" color="grey-lighten-3"
                                     rounded="0" variant="flat" min-width="90">
                                     {{ $t('Reload') }}
                                 </v-btn>
