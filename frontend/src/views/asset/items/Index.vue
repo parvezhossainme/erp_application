@@ -329,12 +329,12 @@ const resetAllFilters = () => {
 const initialForm = () => ({
     icatg_id: '',
     iscatg_id: '',
-    itype_id: ITEM_TYPES[0].id,
+    itype_id: ITEM_TYPES[1].id,
     item_name: '',
     item_title: '',
     item_code: '',
     unit_id: '',
-    track_type: TRACK_TYPES[1].id,
+    track_type: TRACK_TYPES[0].id,
     minimum_stock: 0,
     item_status: true,
 })
