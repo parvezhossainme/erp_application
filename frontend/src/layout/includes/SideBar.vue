@@ -783,8 +783,4 @@ p.custom-divider {
     margin: 7px 0;
     padding: 7px 0 7px 10px;
 }
-
-a.router-link-active.router-link-exact-active {
-    background: #000;
-}
 </style>
