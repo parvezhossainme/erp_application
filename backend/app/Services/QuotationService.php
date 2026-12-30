@@ -6,6 +6,7 @@ use App\Models\Quotation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -228,7 +229,8 @@ class QuotationService
                 }
             }
 
-            return [...$line, ...$extra];
+            // quotation_items has no product_id column (unlike sale/purchase items).
+            return Arr::except([...$line, ...$extra], ['product_id']);
         })->all();
     }
 
