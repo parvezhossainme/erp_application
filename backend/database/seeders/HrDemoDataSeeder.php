@@ -238,7 +238,7 @@ class HrDemoDataSeeder extends Seeder
     private function seedPayroll($months): void
     {
         $payrollService = app(PayrollService::class);
-        $cashAccountId = $this->cashInHandAccountId();
+        $cashAccountId = $this->pettyCashAccountId();
         $this->postOpeningCash($months->first());
 
         foreach ($months as $monthIndex => $month) {
@@ -257,13 +257,13 @@ class HrDemoDataSeeder extends Seeder
     }
 
     /**
-     * Fund Cash in Hand before the demo salary payments: debit Cash in Hand,
+     * Fund Petty Cash before the demo salary payments: debit Petty Cash,
      * credit Capital, for the opening cash balance.
      */
     private function postOpeningCash(CarbonImmutable $date): void
     {
         $ledgerPostingService = app(LedgerPostingService::class);
-        $cash = $ledgerPostingService->predefinedAccount(LedgerPostingService::CASH_NUMBER);
+        $cash = $ledgerPostingService->predefinedAccount(LedgerPostingService::PETTY_CASH_NUMBER);
         $capital = $ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
 
         if (! $cash || ! $capital) {
@@ -283,15 +283,15 @@ class HrDemoDataSeeder extends Seeder
     }
 
     /**
-     * Salaries are paid from Cash in Hand; the predefined chart of accounts
+     * Salaries are paid from Petty Cash; the predefined chart of accounts
      * is seeded first if it is not there yet.
      */
-    private function cashInHandAccountId(): int
+    private function pettyCashAccountId(): int
     {
-        if (! ChartOfAccount::query()->where('account_number', LedgerPostingService::CASH_NUMBER)->exists()) {
+        if (! ChartOfAccount::query()->where('account_number', LedgerPostingService::PETTY_CASH_NUMBER)->exists()) {
             (new ChartOfAccountSeeder)->run();
         }
 
-        return ChartOfAccount::query()->where('account_number', LedgerPostingService::CASH_NUMBER)->value('id');
+        return ChartOfAccount::query()->where('account_number', LedgerPostingService::PETTY_CASH_NUMBER)->value('id');
     }
 }

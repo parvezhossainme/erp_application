@@ -51,14 +51,10 @@
                                     </label>
                                 </div>
                                 <div class="col-md-9">
-                                    <select id="debit_account_id" class="form-control input-height"
-                                        v-model="form.debit_account_id" required>
-                                        <option value="" disabled>{{ $t('Select item') }}</option>
-                                        <optgroup v-for="group in pettyCashGroups" :key="group.type" :label="$t(group.type)">
-                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} - {{ account.name }}
-                                            </option>
-                                        </optgroup>
+                                    <select id="debit_account_id" class="form-control input-height" disabled>
+                                        <option v-if="pettyCashAccount" :value="pettyCashAccount.id">
+                                            {{ pettyCashAccount.account_number }} - {{ pettyCashAccount.name }}
+                                        </option>
                                     </select>
                                     <div v-if="errors.debit_account_id" class="error-msg">{{ errors.debit_account_id }}</div>
                                 </div>
@@ -158,15 +154,16 @@ const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFe
     is_closed: 0,
 })
 
-// The petty cash account cannot be the account the cash is withdrawn from.
-const sourceGroups = computed(() => groupAccountsByType(transactionAccounts.value))
-const pettyCashGroups = computed(() => groupAccountsByType(transactionAccounts.value.filter((a) => a.id !== form.credit_account_id)))
+// Cash withdrawals always go into the predefined Petty Cash account.
+const PETTY_CASH_NUMBER = '1110'
+const pettyCashAccount = computed(() => transactionAccounts.value.find((a) => a.account_number === PETTY_CASH_NUMBER))
 
-watch(() => form.credit_account_id, (sourceId) => {
-    if (form.debit_account_id === sourceId) {
-        form.debit_account_id = ''
-    }
-})
+// The petty cash account cannot be the account the cash is withdrawn from.
+const sourceGroups = computed(() => groupAccountsByType(transactionAccounts.value.filter((a) => a.id !== pettyCashAccount.value?.id)))
+
+watch(pettyCashAccount, (account) => {
+    form.debit_account_id = account?.id ?? ''
+}, { immediate: true })
 
 const clearErrors = () => {
     for (const key in errors) delete errors[key]
@@ -183,6 +180,7 @@ const handleSubmit = async () => {
         if (data.success) {
             toast.success(data.message)
             Object.assign(form, initialForm())
+            form.debit_account_id = pettyCashAccount.value?.id ?? ''
         }
     } catch (err) {
         if (err.response?.status === 422) {

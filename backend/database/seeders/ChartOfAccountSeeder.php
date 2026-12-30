@@ -15,7 +15,7 @@ class ChartOfAccountSeeder extends Seeder
      * @var array<int, string>
      */
     protected array $inactiveLedgers = [
-        '1120', '1140', '1160', '1180', '1192', '1193', '1195', '1196', '1197',
+        '1140', '1160', '1180', '1192', '1193', '1195', '1196', '1197',
         '1210', '1220', '1230', '1250', '1260', '1270', '1280', '1290', '1291', '1292', '1293', '1294',
         '2130', '2140', '2150', '2160', '2180', '2191', '2192', '2193', '2194', '2195',
         '2220', '2230', '2240', '2250', '2260',
@@ -98,8 +98,7 @@ class ChartOfAccountSeeder extends Seeder
         // 1100 - CURRENT ASSETS
         // =====================================================
 
-        ['number' => '1110', 'name' => 'Cash in Hand', 'parent' => '1100', 'type' => AccountType::ASSET],
-        ['number' => '1120', 'name' => 'Petty Cash', 'parent' => '1100', 'type' => AccountType::ASSET],
+        ['number' => '1110', 'name' => 'Petty Cash', 'parent' => '1100', 'type' => AccountType::ASSET],
         ['number' => '1130', 'name' => 'Bank Accounts', 'parent' => '1100', 'type' => AccountType::ASSET],
         ['number' => '1140', 'name' => 'Mobile Financial Accounts', 'parent' => '1100', 'type' => AccountType::ASSET],
         ['number' => '1150', 'name' => 'Accounts Receivable (Control)', 'parent' => '1100', 'type' => AccountType::ASSET],

@@ -155,6 +155,7 @@ const {
 const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFetch('/api/ledger-accounts/options', {
     account_type_id: 1, // Asset: withdrawals only move between cash/bank accounts.
     is_transaction: 1,
+    active_status: 1,
 })
 
 watch(() => [filters.search, filters.approved, filters.debit_account_id, filters.from_date, filters.to_date], fetchData)

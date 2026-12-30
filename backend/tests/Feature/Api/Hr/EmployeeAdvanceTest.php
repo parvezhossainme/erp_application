@@ -26,7 +26,7 @@ function advanceEmployee(): Employee
 
 beforeEach(function () {
     $this->actor = adminUser();
-    $this->cashAccountId = cashInHandAccountId();
+    $this->cashAccountId = pettyCashAccountId();
 });
 
 describe('advance entry', function () {

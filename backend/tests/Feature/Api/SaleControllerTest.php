@@ -13,7 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Seeds the predefined chart of accounts (idempotent) and returns the Cash in Hand account id.
+ * Seeds the predefined chart of accounts (idempotent) and returns the Petty Cash account id.
  */
 function saleCashAccountId(): int
 {

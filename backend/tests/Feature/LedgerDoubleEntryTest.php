@@ -576,19 +576,19 @@ it('posts cash withdrawal as destination debit and source credit, reversing on d
 
     $id = $this->actingAs($this->actor, 'sanctum')
         ->postJson('/api/accounting/cash-withdraws', [
-            'credit_account_id' => $this->cash->id,
-            'debit_account_id' => $this->bank->id,
+            'credit_account_id' => $this->bank->id,
+            'debit_account_id' => $this->cash->id,
             'withdraw_by_emp_id' => $employee->id,
             'withdraw_date' => today()->toDateString(),
             'amount' => 300,
-            'purpose' => 'Cash deposit to bank',
+            'purpose' => 'Cash withdrawal to petty cash',
         ])
         ->assertCreated()
         ->json('data.id');
 
     approvePending(CashWithdraw::class);
     $withdraw = CashWithdraw::find($id);
-    assertActiveEntryLines($withdraw, ['1130' => [300, 0], '1110' => [0, 300]]);
+    assertActiveEntryLines($withdraw, ['1110' => [300, 0], '1130' => [0, 300]]);
 
     $this->actingAs($this->actor, 'sanctum')
         ->deleteJson("/api/accounting/cash-withdraws/{$id}")

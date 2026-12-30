@@ -66,7 +66,7 @@ class DemoDataSeeder extends Seeder
                 'debit_account_id' => $bank,
                 'receipt_no' => 'DEMO-FT-001',
                 'transfer_date' => now()->subDays(2)->toDateString(),
-                // Keeps Cash in Hand positive after the demo receipts, payments and expenses.
+                // Keeps Petty Cash positive after the demo receipts, payments and expenses.
                 'amount' => 2500,
                 'bank_charge' => 0,
                 'vat' => 0,

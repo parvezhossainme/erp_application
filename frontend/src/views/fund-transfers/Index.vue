@@ -159,6 +159,7 @@ const {
 // Transfers can be between accounts of any type, so any transaction account can be filtered on.
 const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFetch('/api/ledger-accounts/options', {
     is_transaction: 1,
+    active_status: 1,
 })
 
 watch(() => [filters.search, filters.account_id, filters.from_date, filters.to_date], fetchData)

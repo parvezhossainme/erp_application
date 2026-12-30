@@ -96,10 +96,10 @@ function adminUser(): User
 }
 
 /**
- * Seed the predefined chart of accounts (idempotent) and return the Cash in
- * Hand account id, for tests that pay money from or into a cash account.
+ * Seed the predefined chart of accounts (idempotent) and return the Petty
+ * Cash account id, for tests that pay money from or into a cash account.
  */
-function cashInHandAccountId(): int
+function pettyCashAccountId(): int
 {
     (new ChartOfAccountSeeder)->run();
 

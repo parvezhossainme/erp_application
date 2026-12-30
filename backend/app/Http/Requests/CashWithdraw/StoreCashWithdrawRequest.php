@@ -6,6 +6,7 @@ use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
+use App\Services\LedgerPostingService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,7 +37,7 @@ class StoreCashWithdrawRequest extends FormRequest
         return [
             'withdraw_by_emp_id' => ['required', 'integer', Rule::exists('employee_info', 'id')->withoutTrashed()],
             'credit_account_id' => ['required', 'different:debit_account_id', Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at'), new Approved(ChartOfAccount::class)],
-            'debit_account_id' => ['required', Rule::exists('chart_of_accounts', 'id')->whereNull('deleted_at'), new Approved(ChartOfAccount::class)],
+            'debit_account_id' => ['required', Rule::exists('chart_of_accounts', 'id')->where('account_number', LedgerPostingService::PETTY_CASH_NUMBER)->whereNull('deleted_at'), new Approved(ChartOfAccount::class)],
             'withdraw_date' => ['required', 'date', 'before_or_equal:today'],
             'amount' => ['required', 'numeric', 'min:0.01', new MonetaryAmount],
             'purpose' => ['nullable', 'string', 'max:5000'],

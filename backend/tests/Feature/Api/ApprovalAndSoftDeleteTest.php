@@ -213,7 +213,7 @@ describe('enforcement', function () {
         $sale = Sale::factory()->pending()->withTotal(100)->create();
 
         $this->actingAs($this->actor, 'sanctum')
-            ->postJson("/api/sales/{$sale->id}/payments", ['payment_account_id' => cashInHandAccountId(), 'amount' => 10, 'payment_date' => now()->toDateString()])
+            ->postJson("/api/sales/{$sale->id}/payments", ['payment_account_id' => pettyCashAccountId(), 'amount' => 10, 'payment_date' => now()->toDateString()])
             ->assertUnprocessable();
     });
 

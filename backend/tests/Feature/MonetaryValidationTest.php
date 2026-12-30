@@ -130,8 +130,8 @@ it('rejects oversized and sub-paisa payment, transfer, withdrawal and expense am
 
         $this->actingAs($actor, 'sanctum')
             ->postJson('/api/accounting/cash-withdraws', [
-                'credit_account_id' => $this->cash->id,
-                'debit_account_id' => ChartOfAccount::query()->where('account_number', '1120')->value('id'),
+                'credit_account_id' => ChartOfAccount::query()->where('account_number', '1130')->value('id'),
+                'debit_account_id' => $this->cash->id,
                 'withdraw_by_emp_id' => Employee::factory()->create()->id,
                 'withdraw_date' => today()->toDateString(),
                 'amount' => $amount,

@@ -165,7 +165,7 @@ const {
     search: '',
     account_type_id: '',
     is_transaction: '',
-    active_status: '',
+    active_status: '1',
     is_closed: '0',
 }, { perPage: 50 })
 

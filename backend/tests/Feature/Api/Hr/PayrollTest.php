@@ -166,7 +166,7 @@ describe('status workflow', function () {
         payrollEmployee();
         $this->actingAs($this->actor, 'sanctum')->postJson('/api/hr/payroll/generate', ['month' => '2026-01']);
         $this->salary = SalaryHistory::sole();
-        $this->cashAccountId = cashInHandAccountId();
+        $this->cashAccountId = pettyCashAccountId();
     });
 
     it('moves Generated -> Approved -> Paid and records who did it', function () {

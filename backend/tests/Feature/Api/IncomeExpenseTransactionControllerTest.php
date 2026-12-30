@@ -79,7 +79,7 @@ describe('store', function () {
     it('records a valid expense entry', function () {
         $actor = adminUser();
         $rent = ChartOfAccount::factory()->expense()->create(['name' => 'Office Rent']);
-        $cash = ChartOfAccount::factory()->asset()->create(['name' => 'Cash in Hand']);
+        $cash = ChartOfAccount::factory()->asset()->create(['name' => 'Petty Cash']);
 
         $response = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/income-expenses', [
@@ -95,7 +95,7 @@ describe('store', function () {
         $response->assertStatus(201)
             ->assertJsonPath('data.type', 'expense')
             ->assertJsonPath('data.account_name', 'Office Rent')
-            ->assertJsonPath('data.payment_account_name', 'Cash in Hand')
+            ->assertJsonPath('data.payment_account_name', 'Petty Cash')
             ->assertJsonPath('data.amount', 5000);
 
         $this->assertDatabaseHas('income_expense_transactions', [

@@ -738,9 +738,9 @@ describe('seeder', function () {
 
         $cash = ChartOfAccount::where('account_number', '1110')->first();
 
-        expect(ChartOfAccount::count())->toBe(113)
+        expect(ChartOfAccount::count())->toBe(112)
             ->and(ChartOfAccount::where('is_predefined', true)->where('active_status', true)->count())->toBe(45)
-            ->and(ChartOfAccount::where('is_predefined', true)->where('active_status', false)->count())->toBe(68)
+            ->and(ChartOfAccount::where('is_predefined', true)->where('active_status', false)->count())->toBe(67)
             ->and($cash->parent->account_number)->toBe('1100')
             ->and($cash->sibling_level)->toBe(2)
             ->and($cash->is_transaction)->toBeTrue()
@@ -751,7 +751,7 @@ describe('seeder', function () {
         $this->seed(ChartOfAccountSeeder::class);
 
         $accountNumbers = [
-            LedgerPostingService::CASH_NUMBER,
+            LedgerPostingService::PETTY_CASH_NUMBER,
             LedgerPostingService::BANK_ACCOUNTS_NUMBER,
             LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER,
             LedgerPostingService::INVENTORY_NUMBER,

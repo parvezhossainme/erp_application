@@ -94,6 +94,15 @@ describe('store', function () {
             ->assertJsonStructure(['data' => ['debit_account_id']]);
     });
 
+    it('rejects a debit account other than Petty Cash', function () {
+        $inventory = ChartOfAccount::query()->where('account_number', '1170')->first();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/accounting/cash-withdraws', cashWithdrawPayload($this->bank, $inventory, $this->employee))
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['debit_account_id']]);
+    });
+
     it('rejects a future withdraw date', function () {
         $this->actingAs(adminUser(), 'sanctum')
             ->postJson('/api/accounting/cash-withdraws', cashWithdrawPayload($this->bank, $this->pettyCash, $this->employee, [

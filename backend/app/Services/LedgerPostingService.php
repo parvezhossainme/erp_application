@@ -21,7 +21,7 @@ use LogicException;
  */
 class LedgerPostingService
 {
-    public const CASH_NUMBER = '1110';
+    public const PETTY_CASH_NUMBER = '1110';
 
     public const BANK_ACCOUNTS_NUMBER = '1130';
 
