@@ -75,7 +75,10 @@
                         <h6 class="mb-3">{{ $t('Account Balances') }}</h6>
                         <div v-for="account in summary.accounts" :key="account.id"
                             class="d-flex justify-content-between border-bottom py-2">
-                            <span>{{ account.name }} <small class="text-muted" v-if="account.account_number">({{ account.account_number }})</small></span>
+                            <span :style="{ paddingLeft: `${(Number(account.depth) || 0) * 20}px` }">
+                                <template v-if="Number(account.depth) > 0">↳ </template>{{ account.name }}
+                                <small class="text-muted" v-if="account.account_number">({{ account.account_number }})</small>
+                            </span>
                             <strong>{{ money(account.balance) }}</strong>
                         </div>
                     </v-card>
@@ -109,7 +112,9 @@
                             </thead>
                             <tbody>
                                 <tr v-for="(row, index) in detailsRows" :key="row.id ?? index">
-                                    <td v-for="column in detailsColumns" :key="column.key" :class="{ 'text-end': column.type === 'money' }">
+                                    <td v-for="column in detailsColumns" :key="column.key"
+                                        :class="{ 'text-end': column.type === 'money' }"
+                                        :style="detailsCellStyle(row, column)">
                                         {{ detailValue(row, column) }}
                                     </td>
                                 </tr>
@@ -311,7 +316,21 @@ const detailsTotalRow = computed(() => {
 
 const detailValue = (row, column) => {
     const value = row[column.key]
+
+    if (detailsCard.value?.id === 'accounts_balance' && column.key === 'name') {
+        const depth = Number(row.depth) || 0
+        return `${depth > 0 ? '↳ ' : ''}${value || '-'}`
+    }
+
     return column.type === 'money' ? money(value) : value || '-'
+}
+
+const detailsCellStyle = (row, column) => {
+    if (detailsCard.value?.id === 'accounts_balance' && column.key === 'name') {
+        return { paddingLeft: `${16 + (Number(row.depth) || 0) * 20}px` }
+    }
+
+    return {}
 }
 
 const openDetails = async (card) => {

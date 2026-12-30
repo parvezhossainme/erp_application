@@ -367,7 +367,7 @@ class AccountReportService
      * (Cash/Petty Cash, Bank Accounts with their sub-accounts, and the other
      * active current assets).
      *
-     * @return array{from_date: ?string, to_date: ?string, total_sales: float, total_purchase: float, total_receivable: float, total_payable: float, accounts_balance: float, accounts: array<int, array{id: int, name: string, account_number: ?string, parent_name: ?string, balance: float}>}
+     * @return array{from_date: ?string, to_date: ?string, total_sales: float, total_purchase: float, total_receivable: float, total_payable: float, accounts_balance: float, accounts: array<int, array{id: int, name: string, account_number: ?string, parent_name: ?string, depth: int, balance: float}>}
      */
     public function dashboardSummary(?string $fromDate = null, ?string $toDate = null): array
     {
@@ -392,19 +392,20 @@ class AccountReportService
 
         $receivableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->value('id');
         $payableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->value('id');
-        $currentAssets = $this->currentAssetAccounts()->load('parent:id,name');
+        $currentAssets = $this->currentAssetAccounts();
 
         $balances = $this->netByAccount(fn (Builder $query) => $query->whereIn(
             'account_transaction_details.chart_of_account_id',
-            array_filter([$receivableId, $payableId, ...$currentAssets->modelKeys()]),
+            array_filter([$receivableId, $payableId, ...array_map(fn (array $row) => $row['account']->id, $currentAssets)]),
         ));
 
-        $accounts = $currentAssets->map(fn (ChartOfAccount $account) => [
-            'id' => $account->id,
-            'name' => $account->name,
-            'account_number' => $account->account_number,
-            'parent_name' => $account->parent?->name,
-            'balance' => (float) ($balances[$account->id] ?? 0),
+        $accounts = collect($currentAssets)->map(fn (array $row) => [
+            'id' => $row['account']->id,
+            'name' => $row['account']->name,
+            'account_number' => $row['account']->account_number,
+            'parent_name' => $row['account']->parent?->name,
+            'depth' => $row['depth'],
+            'balance' => (float) ($balances[$row['account']->id] ?? 0),
         ]);
 
         $activity = [];
@@ -554,15 +555,37 @@ class AccountReportService
     /**
      * The active transaction accounts under Current Assets (Cash/Petty Cash,
      * Bank Accounts with their sub-accounts, and the other active current
-     * assets).
+     * assets) in parent-then-children order, each with its depth below the
+     * Current Assets group.
      *
-     * @return EloquentCollection<int, ChartOfAccount>
+     * @return array<int, array{account: ChartOfAccount, depth: int}>
      */
-    private function currentAssetAccounts(): EloquentCollection
+    private function currentAssetAccounts(): array
     {
-        return $this->accountTree(LedgerPostingService::CURRENT_ASSETS_NUMBER)
-            ->filter(fn (ChartOfAccount $account) => $account->is_transaction && $account->active_status)
-            ->values();
+        $tree = $this->accountTree(LedgerPostingService::CURRENT_ASSETS_NUMBER);
+        $root = $tree->firstWhere('account_number', LedgerPostingService::CURRENT_ASSETS_NUMBER);
+
+        if (! $root) {
+            return [];
+        }
+
+        $tree = $tree->load('parent:id,name');
+        $byParent = $tree->groupBy('parent_id');
+        $ordered = [];
+
+        $walk = function (int $parentId, int $depth) use (&$walk, &$ordered, $byParent): void {
+            foreach ($byParent->get($parentId, collect()) as $account) {
+                if ($account->is_transaction && $account->active_status) {
+                    $ordered[] = ['account' => $account, 'depth' => $depth];
+                }
+
+                $walk($account->id, $depth + 1);
+            }
+        };
+
+        $walk($root->id, 0);
+
+        return $ordered;
     }
 
     /**
@@ -574,11 +597,19 @@ class AccountReportService
     {
         $fields = ['id', 'name', 'account_number', 'parent_id', 'is_transaction', 'active_status'];
 
-        $accounts = ChartOfAccount::query()->where('account_number', $accountNumber)->get($fields);
+        $accounts = ChartOfAccount::query()
+            ->where('account_number', $accountNumber)
+            ->orderBy('account_number')
+            ->orderBy('id')
+            ->get($fields);
         $parentIds = $accounts->modelKeys();
 
         while ($parentIds) {
-            $children = ChartOfAccount::query()->whereIn('parent_id', $parentIds)->get($fields);
+            $children = ChartOfAccount::query()
+                ->whereIn('parent_id', $parentIds)
+                ->orderBy('account_number')
+                ->orderBy('id')
+                ->get($fields);
             $accounts = $accounts->concat($children);
             $parentIds = $children->modelKeys();
         }

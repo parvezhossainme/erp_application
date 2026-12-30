@@ -356,10 +356,18 @@ describe('dashboard', function () {
             ->assertJsonPath('data.accounts_balance', 1350)
             ->assertJsonCount(8, 'data.accounts');
 
+        $accounts = collect($dashboard->json('data.accounts'));
+        $names = $accounts->pluck('name')->all();
+        $bankIndex = array_search('Bank Accounts', $names, true);
+
         expect(array_column($dashboard->json('data.accounts'), 'account_number'))
             ->toContain('1110', '1130', '1150', '1170', '1190', '1191', '1194')
             ->not->toContain('1140')
-            ->and(collect($dashboard->json('data.accounts'))->pluck('name'))->toContain('City Bank');
+            ->and($names)->toContain('City Bank')
+            ->and($names[$bankIndex + 1])->toBe('City Bank')
+            ->and($accounts->firstWhere('name', 'City Bank')['depth'])->toBe(1)
+            ->and($accounts->firstWhere('name', 'City Bank')['parent_name'])->toBe('Bank Accounts')
+            ->and($accounts->firstWhere('account_number', '1110')['depth'])->toBe(0);
 
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/dashboard?from_date=2026-05-01&to_date=2026-05-31')
