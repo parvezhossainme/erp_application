@@ -35,7 +35,7 @@ class StoreSupplierTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'transaction_type' => ['required', 'string', 'max:100'],
+            'transaction_type' => ['required', 'string', 'max:100', Rule::in(['Purchase', 'Bill Payment'])],
             'invoice_no' => ['nullable', 'string', 'max:100'],
             'debit' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
             'credit' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],

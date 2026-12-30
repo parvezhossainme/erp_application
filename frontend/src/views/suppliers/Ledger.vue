@@ -144,7 +144,7 @@
                             </td>
                             <td><CreatedInfo :name="item.created_by_name" :at="item.created_at" /></td>
                             <td class="text-center">
-                                <v-btn v-if="item.status && can(['supplier-transactions.delete'])" size="small"
+                                <v-btn v-if="item.status && item.reversible && can(['supplier-transactions.delete'])" size="small"
                                     color="red-darken-2" variant="text" @click="handleReverse(item)">
                                     {{ $t('Reverse') }}
                                 </v-btn>

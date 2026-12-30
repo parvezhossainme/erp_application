@@ -31,6 +31,7 @@ class SupplierTransactionResource extends JsonResource
             'offset_account_name' => $this->whenLoaded('offsetAccount', fn () => $this->offsetAccount?->name),
             'notes' => $this->notes,
             'status' => $this->status,
+            'reversible' => ! $this->isDocumentLinked(),
             'created_by_name' => $this->whenLoaded('creator', fn () => $this->creator?->name),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

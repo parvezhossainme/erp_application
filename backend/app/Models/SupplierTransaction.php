@@ -32,6 +32,19 @@ class SupplierTransaction extends Model
     }
 
     /**
+     * Whether the journal entry behind this row belongs to another document
+     * (a purchase or a bill payment) rather than to this supplier transaction.
+     * Such rows are reversed by reversing that document, never on their own.
+     */
+    public function isDocumentLinked(): bool
+    {
+        $entry = $this->accountTransaction;
+
+        return $entry !== null
+            && ! ($entry->source_type === self::class && (int) $entry->source_id === (int) $this->id);
+    }
+
+    /**
      * The cash/bank account a bill payment recorded on the ledger left from.
      */
     public function paymentAccount(): BelongsTo

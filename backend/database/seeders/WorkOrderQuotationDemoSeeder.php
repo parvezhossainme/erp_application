@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\Quotation;
 use App\Models\WorkOrder;
@@ -16,6 +17,8 @@ class WorkOrderQuotationDemoSeeder extends Seeder
     public function run(): void
     {
         DB::transaction(function () {
+            $concernCompanyId = ConcernCompany::query()->orderBy('id')->value('id');
+
             $samples = [
                 [
                     'customer' => ['name' => 'Demo Construction Ltd.', 'email' => 'demo.workorders1@example.com'],
@@ -53,7 +56,7 @@ class WorkOrderQuotationDemoSeeder extends Seeder
                     [
                         'customer_id' => $customer->id,
                         'signature_by' => null,
-                        'concern_company_id' => 1, // Assuming a default company ID for demo
+                        'concern_company_id' => $concernCompanyId,
                         'description' => $sample['quotation']['title'],
                         'issue_date' => today()->subDays(10 - $index)->toDateString(),
                         'total_amount' => $sample['quotation']['amount'],

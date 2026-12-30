@@ -2,7 +2,10 @@
 
 use App\Models\ChartOfAccount;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Models\SupplierTransaction;
+use App\Services\PurchaseService;
+use App\Services\SupplierPaymentService;
 use Database\Seeders\ChartOfAccountSeeder;
 
 describe('index', function () {
@@ -307,5 +310,109 @@ describe('destroy (reverse)', function () {
         $this->actingAs($actor, 'sanctum')
             ->deleteJson("/api/suppliers/{$supplier->id}/transactions/{$transaction->id}")
             ->assertStatus(404);
+    });
+});
+
+describe('document-linked transactions', function () {
+    beforeEach(function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $this->actor = adminUser();
+        $this->cash = ChartOfAccount::query()->where('account_number', '1110')->firstOrFail();
+    });
+
+    it('rejects reversing a supplier transaction that came from a purchase document', function () {
+        $supplier = Supplier::factory()->create(['opening_balance' => 0]);
+        $purchase = app(PurchaseService::class)->create([
+            'supplier_id' => $supplier->id,
+            'purchase_type' => 'non_asset_item',
+            'invoice_number' => 'DOC-PUR-001',
+            'issue_date' => now()->toDateString(),
+            'purchase_date' => now()->toDateString(),
+            'items' => [['item_name' => 'Material', 'qty' => 1, 'unit_price' => 300]],
+        ]);
+        $purchase = app(PurchaseService::class)->approve($purchase);
+        $transaction = $purchase->fresh()->ledgerTransaction;
+        $payableBefore = ledgerBalance('2110');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->deleteJson("/api/suppliers/{$supplier->id}/transactions/{$transaction->id}")
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['transaction']]);
+
+        expect($transaction->fresh()->status)->toBeTrue()
+            ->and($purchase->fresh()->isApproved())->toBeTrue()
+            ->and(activeLedgerEntry($purchase->fresh()))->not->toBeNull()
+            ->and(ledgerBalance('2110'))->toBe($payableBefore)
+            ->and((float) $supplier->fresh()->current_balance)->toBe(300.0);
+    });
+
+    it('rejects reversing a supplier transaction that came from a bill payment', function () {
+        $supplier = Supplier::factory()->create(['opening_balance' => 0]);
+        $payment = app(SupplierPaymentService::class)->create([
+            'supplier_id' => $supplier->id,
+            'payment_account_id' => $this->cash->id,
+            'payment_date' => now()->toDateString(),
+            'bill_amount' => 200,
+        ]);
+        $payment = app(SupplierPaymentService::class)->approve($payment);
+        $transaction = $payment->fresh()->ledgerTransaction;
+        $payableBefore = ledgerBalance('2110');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->deleteJson("/api/suppliers/{$supplier->id}/transactions/{$transaction->id}")
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['transaction']]);
+
+        expect($transaction->fresh()->status)->toBeTrue()
+            ->and(SupplierPayment::find($payment->id))->not->toBeNull()
+            ->and(activeLedgerEntry($payment->fresh()))->not->toBeNull()
+            ->and(ledgerBalance('2110'))->toBe($payableBefore)
+            ->and((float) $supplier->fresh()->current_balance)->toBe(-200.0);
+    });
+
+    it('marks manual transactions reversible and document transactions not reversible', function () {
+        $supplier = Supplier::factory()->create();
+
+        $manualId = $this->actingAs($this->actor, 'sanctum')
+            ->postJson("/api/suppliers/{$supplier->id}/transactions", [
+                'transaction_type' => 'Purchase',
+                'credit' => 100,
+                'transaction_date' => now()->toDateString(),
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.reversible', true)
+            ->json('data.id');
+
+        $purchase = app(PurchaseService::class)->create([
+            'supplier_id' => $supplier->id,
+            'purchase_type' => 'non_asset_item',
+            'invoice_number' => 'DOC-PUR-002',
+            'issue_date' => now()->toDateString(),
+            'purchase_date' => now()->toDateString(),
+            'items' => [['item_name' => 'Material', 'qty' => 1, 'unit_price' => 50]],
+        ]);
+        $purchase = app(PurchaseService::class)->approve($purchase);
+
+        $rows = collect($this->actingAs($this->actor, 'sanctum')
+            ->getJson("/api/suppliers/{$supplier->id}/transactions")
+            ->assertOk()
+            ->json('data.transactions'))
+            ->keyBy('id');
+
+        expect($rows[$manualId]['reversible'])->toBeTrue()
+            ->and($rows[$purchase->fresh()->ledgerTransaction->id]['reversible'])->toBeFalse();
+    });
+
+    it('rejects an unknown manual transaction type', function () {
+        $supplier = Supplier::factory()->create();
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->postJson("/api/suppliers/{$supplier->id}/transactions", [
+                'transaction_type' => 'Adjustment',
+                'credit' => 100,
+                'transaction_date' => now()->toDateString(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['transaction_type']]);
     });
 });

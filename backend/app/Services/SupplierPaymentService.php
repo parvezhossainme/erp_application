@@ -130,7 +130,7 @@ class SupplierPaymentService
     {
         DB::transaction(function () use ($payment) {
             if ($payment->ledgerTransaction?->status) {
-                $this->supplierTransactionService->reverse($payment->ledgerTransaction);
+                $this->supplierTransactionService->deactivateForDocument($payment->ledgerTransaction);
             }
 
             $this->ledgerPostingService->reverse($payment);

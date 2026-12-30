@@ -260,7 +260,7 @@ class PurchaseService
                 ->each(fn (SupplierPayment $payment) => $this->supplierPaymentService->delete($payment));
 
             if ($purchase->ledgerTransaction && $purchase->ledgerTransaction->status) {
-                $this->supplierTransactionService->reverse($purchase->ledgerTransaction);
+                $this->supplierTransactionService->deactivateForDocument($purchase->ledgerTransaction);
             }
 
             $this->ledgerPostingService->reverse($purchase);

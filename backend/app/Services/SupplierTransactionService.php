@@ -8,6 +8,7 @@ use App\Models\SupplierTransaction;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SupplierTransactionService
 {
@@ -16,7 +17,7 @@ class SupplierTransactionService
     public function listForSupplier(Supplier $supplier, int $perPage = 15, ?string $fromDate = null, ?string $toDate = null): LengthAwarePaginator
     {
         return $supplier->transactions()
-            ->with(['creator:id,name', 'paymentAccount:id,account_number,name', 'offsetAccount:id,account_number,name'])
+            ->with(['creator:id,name', 'paymentAccount:id,account_number,name', 'offsetAccount:id,account_number,name', 'accountTransaction:id,source_type,source_id'])
             ->when($fromDate && $toDate, fn ($query) => $query->whereBetween('transaction_date', [$fromDate, $toDate]))
             ->latest('transaction_date')
             ->paginate($perPage);
@@ -86,18 +87,38 @@ class SupplierTransactionService
      */
     public function reverse(SupplierTransaction $transaction): SupplierTransaction
     {
+        if ($transaction->isDocumentLinked()) {
+            throw ValidationException::withMessages([
+                'transaction' => __('This entry comes from a purchase or bill payment. Reverse or delete that document instead.'),
+            ]);
+        }
+
         return DB::transaction(function () use ($transaction) {
             if ($transaction->status && ($transaction->payment_account_id || $transaction->offset_account_id || $transaction->account_transaction_id)) {
                 $this->ledgerPostingService->reverse($transaction);
             }
 
-            $transaction->status = false;
-            $transaction->notes = trim(($transaction->notes ? $transaction->notes."\n" : '')."Reversed on {$this->today()}.");
-            $transaction->updated_by = Auth::id();
-            $transaction->save();
-
-            return $transaction;
+            return $this->deactivateForDocument($transaction);
         });
+    }
+
+    /**
+     * Mark a supplier transaction as reversed without touching the ledger. The
+     * owning document (purchase or bill payment) is responsible for reversing
+     * its own journal entry.
+     */
+    public function deactivateForDocument(SupplierTransaction $transaction): SupplierTransaction
+    {
+        if (! $transaction->status) {
+            return $transaction;
+        }
+
+        $transaction->status = false;
+        $transaction->notes = trim(($transaction->notes ? $transaction->notes."\n" : '')."Reversed on {$this->today()}.");
+        $transaction->updated_by = Auth::id();
+        $transaction->save();
+
+        return $transaction;
     }
 
     private function today(): string
