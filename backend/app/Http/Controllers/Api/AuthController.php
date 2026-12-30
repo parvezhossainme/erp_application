@@ -40,4 +40,9 @@ class AuthController extends Controller
 
         return ApiResponse::success(message: __('Logged out successfully.'));
     }
+
+    public function user(Request $request): JsonResponse
+    {
+        return ApiResponse::success(new UserResource($request->user()->load('roles')));
+    }
 }

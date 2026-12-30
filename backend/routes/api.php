@@ -60,9 +60,6 @@ use App\Http\Controllers\Api\SupplierTransactionController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\UserRoleController;
 use App\Http\Controllers\Api\WorkOrderController;
-use App\Http\Resources\UserResource;
-use App\Http\Responses\ApiResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Device endpoint: add a dedicated ADMS authentication middleware before production.
@@ -120,9 +117,7 @@ Route::get('/branding', [CompanySettingController::class, 'branding'])->name('br
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    Route::get('/user', function (Request $request) {
-        return ApiResponse::success(new UserResource($request->user()->load('roles')));
-    });
+    Route::get('/user', [AuthController::class, 'user']);
 
     // The signed-in user's own profile; no permission needed.
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
