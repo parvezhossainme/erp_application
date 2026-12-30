@@ -1516,6 +1516,8 @@ export default {
         'Total Payable': 'মোট প্রদেয়',
         'Bank Balance': 'ব্যাংক ব্যালেন্স',
         'Bank Balances': 'ব্যাংক ব্যালেন্সসমূহ',
+        'Accounts Balance': 'হিসাব ব্যালেন্স',
+        'Account Balances': 'হিসাব ব্যালেন্সসমূহ',
         'Failed to load dashboard.': 'ড্যাশবোর্ড লোড করা যায়নি।',
 
         // Audit columns and list printing

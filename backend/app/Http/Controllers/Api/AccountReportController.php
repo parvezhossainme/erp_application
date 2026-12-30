@@ -141,7 +141,7 @@ class AccountReportController extends Controller
                 'purchase',
                 'receivable',
                 'payable',
-                'bank_balance',
+                'accounts_balance',
                 'expense',
                 'collection',
                 'work_orders',

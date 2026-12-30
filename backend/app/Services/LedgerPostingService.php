@@ -25,6 +25,8 @@ class LedgerPostingService
 
     public const BANK_ACCOUNTS_NUMBER = '1130';
 
+    public const CURRENT_ASSETS_NUMBER = '1100';
+
     public const ACCOUNTS_RECEIVABLE_NUMBER = '1150';
 
     public const INVENTORY_NUMBER = '1170';

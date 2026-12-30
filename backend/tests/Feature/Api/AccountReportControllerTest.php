@@ -346,15 +346,20 @@ describe('dashboard', function () {
         postIncomeExpense($this->actor, 'income', $this->revenue, $subBank, 200, '2026-05-06');
         postIncomeExpense($this->actor, 'expense', $this->rent, $this->cash, 50, '2026-05-07');
 
-        $this->actingAs($this->actor, 'sanctum')
+        $dashboard = $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/dashboard')
             ->assertOk()
             ->assertJsonPath('data.total_sales', 1250)
             ->assertJsonPath('data.total_purchase', 400)
             ->assertJsonPath('data.total_receivable', 500)
             ->assertJsonPath('data.total_payable', 300)
-            ->assertJsonPath('data.bank_balance', 900)
-            ->assertJsonCount(2, 'data.banks');
+            ->assertJsonPath('data.accounts_balance', 1350)
+            ->assertJsonCount(8, 'data.accounts');
+
+        expect(array_column($dashboard->json('data.accounts'), 'account_number'))
+            ->toContain('1110', '1130', '1150', '1170', '1190', '1191', '1194')
+            ->not->toContain('1140')
+            ->and(collect($dashboard->json('data.accounts'))->pluck('name'))->toContain('City Bank');
 
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/dashboard?from_date=2026-05-01&to_date=2026-05-31')
@@ -366,7 +371,7 @@ describe('dashboard', function () {
             'purchase' => 1,
             'receivable' => null,
             'payable' => null,
-            'bank_balance' => 2,
+            'accounts_balance' => 8,
         ] as $card => $rowCount) {
             $response = $this->actingAs($this->actor, 'sanctum')
                 ->getJson("/api/accounting/reports/dashboard-details?card={$card}")

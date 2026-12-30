@@ -362,10 +362,12 @@ class AccountReportService
     /**
      * Headline figures for the accounting dashboard: sales and purchases
      * (net totals, optionally within a date range), and the current
-     * receivable, payable and bank balances from the ledger. The bank balance
-     * covers the Bank Accounts account and every account created under it.
+     * receivable, payable and accounts balances from the ledger. The accounts
+     * balance covers the active transaction accounts under Current Assets
+     * (Cash/Petty Cash, Bank Accounts with their sub-accounts, and the other
+     * active current assets).
      *
-     * @return array{from_date: ?string, to_date: ?string, total_sales: float, total_purchase: float, total_receivable: float, total_payable: float, bank_balance: float, banks: array<int, array{id: int, name: string, account_number: ?string, balance: float}>}
+     * @return array{from_date: ?string, to_date: ?string, total_sales: float, total_purchase: float, total_receivable: float, total_payable: float, accounts_balance: float, accounts: array<int, array{id: int, name: string, account_number: ?string, parent_name: ?string, balance: float}>}
      */
     public function dashboardSummary(?string $fromDate = null, ?string $toDate = null): array
     {
@@ -390,17 +392,18 @@ class AccountReportService
 
         $receivableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->value('id');
         $payableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->value('id');
-        $bankAccounts = $this->bankAccounts();
+        $currentAssets = $this->currentAssetAccounts()->load('parent:id,name');
 
         $balances = $this->netByAccount(fn (Builder $query) => $query->whereIn(
             'account_transaction_details.chart_of_account_id',
-            array_filter([$receivableId, $payableId, ...$bankAccounts->modelKeys()]),
+            array_filter([$receivableId, $payableId, ...$currentAssets->modelKeys()]),
         ));
 
-        $banks = $bankAccounts->map(fn (ChartOfAccount $account) => [
+        $accounts = $currentAssets->map(fn (ChartOfAccount $account) => [
             'id' => $account->id,
             'name' => $account->name,
             'account_number' => $account->account_number,
+            'parent_name' => $account->parent?->name,
             'balance' => (float) ($balances[$account->id] ?? 0),
         ]);
 
@@ -436,8 +439,8 @@ class AccountReportService
             'total_purchase' => round((float) $totalPurchase, 2),
             'total_receivable' => (float) ($balances[$receivableId] ?? 0),
             'total_payable' => -(float) ($balances[$payableId] ?? 0),
-            'bank_balance' => round($banks->sum('balance'), 2),
-            'banks' => $banks->values()->all(),
+            'accounts_balance' => round($accounts->sum('balance'), 2),
+            'accounts' => $accounts->values()->all(),
             'activity_summary' => $activity,
         ];
     }
@@ -464,7 +467,7 @@ class AccountReportService
             'purchase' => $this->expenseDetails([], $fromDate, $toDate),
             'receivable' => $this->customerBalances(),
             'payable' => $this->supplierBalances(),
-            'bank_balance' => $this->dashboardBankDetails(),
+            'accounts_balance' => $this->dashboardAccountsDetails(),
             'expense' => $this->dashboardExpenseDetails($fromDate, $toDate),
             'collection' => $this->dashboardCollectionDetails($fromDate, $toDate),
             'work_orders' => $this->workOrderCollections(null, null, $fromDate, $toDate),
@@ -474,13 +477,13 @@ class AccountReportService
     /**
      * @return array{rows: array<int, array<string, mixed>>, totals: array{balance: float}}
      */
-    private function dashboardBankDetails(): array
+    private function dashboardAccountsDetails(): array
     {
         $summary = $this->dashboardSummary();
 
         return [
-            'rows' => $summary['banks'],
-            'totals' => ['balance' => $summary['bank_balance']],
+            'rows' => $summary['accounts'],
+            'totals' => ['balance' => $summary['accounts_balance']],
         ];
     }
 
@@ -549,13 +552,17 @@ class AccountReportService
     }
 
     /**
-     * The Bank Accounts account and all of its descendants.
+     * The active transaction accounts under Current Assets (Cash/Petty Cash,
+     * Bank Accounts with their sub-accounts, and the other active current
+     * assets).
      *
      * @return EloquentCollection<int, ChartOfAccount>
      */
-    private function bankAccounts(): EloquentCollection
+    private function currentAssetAccounts(): EloquentCollection
     {
-        return $this->accountTree(LedgerPostingService::BANK_ACCOUNTS_NUMBER);
+        return $this->accountTree(LedgerPostingService::CURRENT_ASSETS_NUMBER)
+            ->filter(fn (ChartOfAccount $account) => $account->is_transaction && $account->active_status)
+            ->values();
     }
 
     /**
@@ -565,11 +572,13 @@ class AccountReportService
      */
     private function accountTree(string $accountNumber): EloquentCollection
     {
-        $accounts = ChartOfAccount::query()->where('account_number', $accountNumber)->get(['id', 'name', 'account_number']);
+        $fields = ['id', 'name', 'account_number', 'parent_id', 'is_transaction', 'active_status'];
+
+        $accounts = ChartOfAccount::query()->where('account_number', $accountNumber)->get($fields);
         $parentIds = $accounts->modelKeys();
 
         while ($parentIds) {
-            $children = ChartOfAccount::query()->whereIn('parent_id', $parentIds)->get(['id', 'name', 'account_number']);
+            $children = ChartOfAccount::query()->whereIn('parent_id', $parentIds)->get($fields);
             $accounts = $accounts->concat($children);
             $parentIds = $children->modelKeys();
         }

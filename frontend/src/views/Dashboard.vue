@@ -71,12 +71,12 @@
                         </div>
                     </section>
 
-                    <v-card class="mt-3" style="padding: 15px;" v-if="summary.banks.length > 1">
-                        <h6 class="mb-3">{{ $t('Bank Balances') }}</h6>
-                        <div v-for="bank in summary.banks" :key="bank.id"
+                    <v-card class="mt-3" style="padding: 15px;" v-if="summary.accounts.length > 1">
+                        <h6 class="mb-3">{{ $t('Account Balances') }}</h6>
+                        <div v-for="account in summary.accounts" :key="account.id"
                             class="d-flex justify-content-between border-bottom py-2">
-                            <span>{{ bank.name }} <small class="text-muted" v-if="bank.account_number">({{ bank.account_number }})</small></span>
-                            <strong>{{ money(bank.balance) }}</strong>
+                            <span>{{ account.name }} <small class="text-muted" v-if="account.account_number">({{ account.account_number }})</small></span>
+                            <strong>{{ money(account.balance) }}</strong>
                         </div>
                     </v-card>
                 </template>
@@ -161,7 +161,7 @@ const cards = computed(() => [
     { id: 'purchase', label: 'Total Purchase', value: summary.value.total_purchase, icon: 'fa-solid fa-truck', color: 'bg-info' },
     { id: 'receivable', label: 'Total Receivable', value: summary.value.total_receivable, icon: 'fa-solid fa-hand-holding-dollar', color: 'bg-success' },
     { id: 'payable', label: 'Total Payable', value: summary.value.total_payable, icon: 'fa-solid fa-file-invoice-dollar', color: 'bg-danger' },
-    { id: 'bank_balance', label: 'Bank Balance', value: summary.value.bank_balance, icon: 'fa-solid fa-building-columns', color: 'bg-warning' },
+    { id: 'accounts_balance', label: 'Accounts Balance', value: summary.value.accounts_balance, icon: 'fa-solid fa-building-columns', color: 'bg-warning' },
 ])
 
 const activityPeriods = computed(() => {
@@ -244,9 +244,10 @@ const detailColumnDefinitions = {
         { key: 'opening_balance', label: 'Opening Balance', type: 'money', totalKey: 'opening_balance' },
         { key: 'current_balance', label: 'Current Balance', type: 'money', totalKey: 'current_balance' },
     ],
-    bank_balance: [
+    accounts_balance: [
         { key: 'name', label: 'Account' },
         { key: 'account_number', label: 'Account Number' },
+        { key: 'parent_name', label: 'Parent' },
         { key: 'balance', label: 'Balance', type: 'money', totalKey: 'balance' },
     ],
     expense: [
