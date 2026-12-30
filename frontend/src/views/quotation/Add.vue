@@ -393,14 +393,9 @@ const today = () => {
 // Sub-companies ("Quotation For") come from the API so they can be managed
 // under Settings → Company Profile.
 const quotationForOptions = ref([]);
- 
-const signatureByOptions = [
-    { id: 1, name: 'MD. Ehsanul Haque Dewan' },
-    { id: 2, name: 'MD. Sohel Rana' },
-    // { id: 3, name: 'Omar Al-Mansoori' },
-    // { id: 4, name: 'Khalid Al-Dossari' },
-    // { id: 5, name: 'Sultan Al-Otaibi' },
-];
+
+// Fallback signers when the selected concern company has none configured.
+const DEFAULT_SIGNATURE_NAMES = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
 
 
 
@@ -432,12 +427,33 @@ const form = reactive({
     items: [emptyItem()],
 });
 
-// Keep a saved signature name selectable even when it is not one of the presets.
-const signatureByChoices = computed(() => {
-    const name = form.signature_by;
-    if (!name || signatureByOptions.some((option) => option.name === name)) return signatureByOptions;
+const selectedConcernCompany = computed(() =>
+    quotationForOptions.value.find((company) => String(company.id) === String(form.quotation_for))
+);
 
-    return [{ id: 'current', name }, ...signatureByOptions];
+// Signature By choices come from the selected concern company's signers; keep a
+// saved name selectable even when it is not one of them (e.g. editing old data).
+const signatureByChoices = computed(() => {
+    const configured = selectedConcernCompany.value?.signature_by ?? [];
+    const names = configured.length ? configured : DEFAULT_SIGNATURE_NAMES;
+    const choices = names.map((name, index) => ({ id: index, name }));
+
+    if (form.signature_by && !choices.some((option) => option.name === form.signature_by)) {
+        choices.unshift({ id: 'current', name: form.signature_by });
+    }
+
+    return choices;
+});
+
+watch(() => form.quotation_for, () => {
+    if (loadingQuotation.value) return;
+
+    const configured = selectedConcernCompany.value?.signature_by ?? [];
+    const names = configured.length ? configured : DEFAULT_SIGNATURE_NAMES;
+
+    if (form.signature_by && !names.includes(form.signature_by)) {
+        form.signature_by = '';
+    }
 });
 
 const file = ref(null);

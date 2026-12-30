@@ -158,12 +158,6 @@ const { form, errors, isSubmitting, submit } = useStoreForm({
 const adjustmentPurposes = ['Previous Advance', 'Previous Bill', 'Previous Due Adjustment', 'Other']
 const payable = (netTotal) => netTotal - (Number(form.previous_advance_amount) || 0)
 
-// Same signer list as the quotation form.
-const signatureByOptions = [
-    { id: 1, name: 'MD. Ehsanul Haque Dewan' },
-    { id: 2, name: 'MD. Sohel Rana' },
-]
-
 const { items: concernCompanies, fetchData: loadConcernCompanies } = useFetch('/api/concern-companies', { active: 1 })
 
 const { items: customers, fetchData: loadCustomers } = useFetch('/api/customers/options', { approved: 1 })

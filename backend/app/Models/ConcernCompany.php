@@ -18,6 +18,7 @@ class ConcernCompany extends Model
         'email',
         'phone',
         'address',
+        'signature_by',
         'logo',
         'sort_order',
         'is_active',
@@ -26,6 +27,7 @@ class ConcernCompany extends Model
     protected function casts(): array
     {
         return [
+            'signature_by' => 'array',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];

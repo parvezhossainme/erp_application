@@ -38,12 +38,13 @@ class ConcernCompanyService
     }
 
     /**
-     * @param  array{name: string, code?: ?string, email?: ?string, phone?: ?string, address?: ?string, logo?: ?UploadedFile, sort_order?: ?int, is_active?: ?bool}  $data
+     * @param  array{name: string, code?: ?string, email?: ?string, phone?: ?string, address?: ?string, signature_by?: ?array<int, string>, logo?: ?UploadedFile, sort_order?: ?int, is_active?: ?bool}  $data
      */
     public function create(array $data): ConcernCompany
     {
         return ConcernCompany::create([
-            ...Arr::except($data, ['logo']),
+            ...Arr::except($data, ['logo', 'signature_by']),
+            'signature_by' => $this->cleanSigners($data['signature_by'] ?? null),
             'logo' => $this->fileStorage->replace(null, $data['logo'] ?? null, false, 'concern-companies'),
             'company_setting_id' => $this->mainCompanyId(),
             'sort_order' => $data['sort_order'] ?? $this->nextSortOrder(),
@@ -56,7 +57,11 @@ class ConcernCompanyService
      */
     public function update(ConcernCompany $concernCompany, array $data): ConcernCompany
     {
-        $concernCompany->fill(Arr::except($data, ['logo', 'remove_logo']));
+        $concernCompany->fill(Arr::except($data, ['logo', 'remove_logo', 'signature_by']));
+
+        if (array_key_exists('signature_by', $data)) {
+            $concernCompany->signature_by = $this->cleanSigners($data['signature_by']);
+        }
 
         $concernCompany->logo = $this->fileStorage->replace(
             $concernCompany->logo,
@@ -82,5 +87,20 @@ class ConcernCompanyService
     private function nextSortOrder(): int
     {
         return (int) ConcernCompany::query()->max('sort_order') + 1;
+    }
+
+    /**
+     * Trim the signer names and drop the blank entries.
+     *
+     * @param  array<int, mixed>|null  $signers
+     * @return array<int, string>
+     */
+    private function cleanSigners(?array $signers): array
+    {
+        return collect($signers ?? [])
+            ->map(fn ($name) => trim((string) $name))
+            ->filter(fn (string $name) => $name !== '')
+            ->values()
+            ->all();
     }
 }

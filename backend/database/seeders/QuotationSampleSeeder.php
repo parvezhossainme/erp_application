@@ -16,6 +16,13 @@ use Illuminate\Support\Facades\DB;
 class QuotationSampleSeeder extends Seeder
 {
     /**
+     * The default people who can sign a quotation for the sample sub-companies.
+     *
+     * @var array<int, string>
+     */
+    private const DEFAULT_SIGNERS = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
+
+    /**
      * Add three richer sample quotations (multiple line items, a "Quotation For"
      * sub-company and attached terms) so the list and the printed sheet have
      * realistic data to show. Idempotent: keyed by invoice number.
@@ -84,8 +91,14 @@ class QuotationSampleSeeder extends Seeder
                     [
                         'company_setting_id' => CompanySetting::query()->oldest('id')->value('id'),
                         'is_active' => true,
+                        'signature_by' => self::DEFAULT_SIGNERS,
                     ],
                 );
+
+                if (empty($concernCompany->signature_by)) {
+                    $concernCompany->signature_by = self::DEFAULT_SIGNERS;
+                    $concernCompany->save();
+                }
 
                 $units = InventoryUnit::query()->pluck('id', 'short_name');
 
@@ -167,13 +180,14 @@ class QuotationSampleSeeder extends Seeder
 
         $concernCompany = ConcernCompany::query()->firstOrCreate(
             ['name' => 'SN ENGINEERING WORKS'],
-            ['is_active' => true],
+            ['is_active' => true, 'signature_by' => self::DEFAULT_SIGNERS],
         );
         $concernCompany->fill([
             'address' => 'BLUE SEA MARKET, NAUJOR, GAZIPUR',
             'email' => 'SNENGINEERINGW@GMAIL.COM',
             'phone' => '01717671536',
             'is_active' => true,
+            'signature_by' => empty($concernCompany->signature_by) ? self::DEFAULT_SIGNERS : $concernCompany->signature_by,
         ])->save();
 
         $unit = InventoryUnit::query()->firstOrCreate(

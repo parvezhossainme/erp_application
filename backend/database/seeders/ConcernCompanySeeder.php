@@ -10,6 +10,13 @@ use Illuminate\Support\Facades\Storage;
 class ConcernCompanySeeder extends Seeder
 {
     /**
+     * The default people who can sign a quotation for each sub-company.
+     *
+     * @var array<int, string>
+     */
+    private const DEFAULT_SIGNERS = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
+
+    /**
      * The sub-companies ("Quotation For" options), each with a sample logo so
      * the quotation letterhead can be previewed locally. Keyed by name so
      * re-seeding only inserts missing ones.
@@ -75,6 +82,7 @@ class ConcernCompanySeeder extends Seeder
                     'email' => $row['email'],
                     'phone' => $row['phone'],
                     'address' => $row['address'],
+                    'signature_by' => self::DEFAULT_SIGNERS,
                     'logo' => $logoPath,
                     'sort_order' => $index + 1,
                     'is_active' => true,
@@ -89,6 +97,7 @@ class ConcernCompanySeeder extends Seeder
                     'email' => $company->email ?: $row['email'],
                     'phone' => $company->phone ?: $row['phone'],
                     'address' => $company->address ?: $row['address'],
+                    'signature_by' => empty($company->signature_by) ? self::DEFAULT_SIGNERS : $company->signature_by,
                 ], fn ($value) => $value !== null));
 
                 if ($company->isDirty()) {

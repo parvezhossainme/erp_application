@@ -23,6 +23,7 @@ class ConcernCompanyResource extends JsonResource
             'email' => $this->email,
             'phone' => $this->phone,
             'address' => $this->address,
+            'signature_by' => $this->signature_by ?? [],
             'logo_path' => $this->logo,
             'logo_url' => resolve(FileStorageService::class)->url($this->logo),
             'sort_order' => (int) $this->sort_order,

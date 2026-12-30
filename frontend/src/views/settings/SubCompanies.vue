@@ -38,6 +38,7 @@
                             <th style="width: 90px;">{{ $t('Code') }}</th>
                             <th>{{ $t('Email') }}</th>
                             <th>{{ $t('Phone') }}</th>
+                            <th>{{ $t('Signature By') }}</th>
                             <th style="width: 100px;" class="text-center">{{ $t('Status') }}</th>
                             <th style="width: 130px;" class="text-center">{{ $t('Action') }}</th>
                         </tr>
@@ -57,6 +58,7 @@
                             <td>{{ company.code || '-' }}</td>
                             <td>{{ company.email || '-' }}</td>
                             <td>{{ company.phone || '-' }}</td>
+                            <td>{{ (company.signature_by ?? []).join(', ') || '-' }}</td>
                             <td class="text-center">
                                 <span class="badge" :class="company.is_active ? 'bg-success' : 'bg-secondary'">
                                     {{ company.is_active ? $t('Active') : $t('Inactive') }}
@@ -120,6 +122,20 @@
                             <textarea v-model="form.address" class="form-control custom-input" rows="2"
                                 :placeholder="$t('Enter address')"></textarea>
                             <small v-if="errors.address" class="text-danger d-block">{{ errors.address }}</small>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label custom-label">{{ $t('Signature By') }}</label>
+                            <div v-for="(signer, index) in form.signature_by" :key="index" class="d-flex gap-2 mb-2">
+                                <input type="text" v-model="form.signature_by[index]" class="form-control custom-input"
+                                    :placeholder="$t('Enter signer name')">
+                                <v-btn icon size="small" variant="text" color="error" @click="removeSigner(index)">
+                                    <v-icon size="18">mdi-close</v-icon>
+                                </v-btn>
+                            </div>
+                            <v-btn size="small" variant="outlined" class="text-none" @click="addSigner">
+                                <v-icon start size="16">mdi-plus</v-icon> {{ $t('Add Signer') }}
+                            </v-btn>
+                            <small v-if="errors.signature_by" class="text-danger d-block">{{ errors.signature_by }}</small>
                         </div>
                         <div class="col-12">
                             <label class="form-label custom-label">{{ $t('Logo') }}</label>
@@ -193,6 +209,7 @@ const emptyForm = () => ({
     email: '',
     phone: '',
     address: '',
+    signature_by: [],
     sort_order: 0,
     is_active: true,
 })
@@ -230,6 +247,7 @@ const openEdit = (company) => {
         email: company.email ?? '',
         phone: company.phone ?? '',
         address: company.address ?? '',
+        signature_by: [...(company.signature_by ?? [])],
         sort_order: company.sort_order ?? 0,
         is_active: !!company.is_active,
     })
@@ -265,6 +283,14 @@ const closeDialog = () => {
     editing.value = null
 }
 
+const addSigner = () => {
+    form.signature_by.push('')
+}
+
+const removeSigner = (index) => {
+    form.signature_by.splice(index, 1)
+}
+
 const save = async () => {
     if (!form.name) {
         errors.name = t('The name field is required.')
@@ -277,6 +303,7 @@ const save = async () => {
     try {
         const payload = {
             ...form,
+            signature_by: form.signature_by.map((name) => String(name).trim()).filter(Boolean),
             is_active: form.is_active ? 1 : 0,
             remove_logo: removeLogoFlag.value ? 1 : 0,
         }
@@ -288,9 +315,12 @@ const save = async () => {
         let data
         if (editing.value) {
             if (hasFile) {
+                const formData = objectToFormData({ ...payload, _method: 'PUT' })
+                // Keep the key present so clearing all signers is not lost in multipart.
+                if (!payload.signature_by.length) formData.append('signature_by[0]', '')
                 const { data: resp } = await axios.post(
                     `/api/concern-companies/${editing.value.id}`,
-                    objectToFormData({ ...payload, _method: 'PUT' }),
+                    formData,
                 )
                 data = resp
             } else {
