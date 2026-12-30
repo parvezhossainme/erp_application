@@ -1,8 +1,8 @@
 <template lang="html">
     <div class="row">
         <div class="col-md-12">
-            <v-card style="padding: 15px; margin-top: 15px;">
-                <form @submit.prevent="handleSubmit">
+            <v-card class="quotation-form-card">
+                <form class="quotation-form" @submit.prevent="handleSubmit">
                     <div class="row">
                         <!-- Customer -->
                         <div class="col-md-4">
@@ -37,7 +37,7 @@
                     <div class="col-md-4">
                         <div class="form-group mb-3">
                             <label for="signature_by">{{ $t('Signature By:') }}</label>
-                            <select id="signature_by" class="form-select" v-model="form.signature_by" required>
+                            <select id="signature_by" class="form-select" v-model="form.signature_by" :disabled="!selectedConcernCompany" required>
                                 <option value="" disabled>{{ $t('Select Employee') }}</option>
                                 <option v-for="emp in signatureByChoices" :key="emp.id" :value="emp.name">
                                     {{ emp.name }}
@@ -47,33 +47,21 @@
                         </div>
                     </div>
 
-                        <!-- Invoice Number -->
-                        <!-- <div class="col-md-4">
+                        <!-- Quotation Number -->
+                        <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="invoice_number"> Quotation Number</label>
-                                <input type="text" id="invoice_number" class="form-control"
-                                    v-model="form.invoice_number" required />
+                                <label for="invoice_number">{{ $t('Quotation Number') }}</label>
+                                <input type="text" id="invoice_number" class="form-control" v-model="form.invoice_number"
+                                    @input="autoGenerateQuotationNumber = false" required />
+                                <small class="text-muted">
+                                    {{ autoGenerateQuotationNumber ? $t('Auto-generated') : $t('Manual override') }}
+                                </small>
                                 <div v-if="errors.invoice_number" class="error-msg">{{ errors.invoice_number }}</div>
                             </div>
-                        </div> -->
-
-                        <div class="col-md-4">
-                        <div class="form-group mb-3">
-                            <label for="invoice_number">{{ $t('Quotation Number') }}</label>
-                            <input  type="text"   id="invoice_number"   class="form-control"    v-model="form.invoice_number"   @input="autoGenerateQuotationNumber = false"
-                                required
-                            />
-                            <small class="text-muted">
-                                {{ autoGenerateQuotationNumber ? $t('Auto-generated') : $t('Manual override') }}
-                            </small>
-                            <div v-if="errors.invoice_number" class="error-msg">{{ errors.invoice_number }}</div>
                         </div>
-                    </div>
-
-
 
                         <!-- Issue Date -->
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="issue_date">{{ $t('Issue Date:') }}</label>
                                 <input type="date" id="issue_date" class="form-control" v-model="form.issue_date"
@@ -83,7 +71,7 @@
                         </div>
 
                         <!-- Subject (stored in the quotations.description column, printed as "Sub:") -->
-                        <div class="col-md-12">
+                        <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="description">{{ $t('Subject:') }}</label>
                                 <textarea id="description" class="form-control" rows="2"
@@ -93,7 +81,7 @@
                         </div>
 
                         <!-- Notes -->
-                        <div class="col-md-12">
+                        <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="notes">{{ $t('Notes:') }}</label>
                                 <textarea id="notes" class="form-control" rows="2" v-model="form.notes"></textarea>
@@ -101,15 +89,14 @@
                         </div>
                     </div>
 
-                   
-                    <hr>
-
                     <!-- Items Section -->
-                    <h5 class="mb-3">{{ $t('Items') }}</h5>
+                    <div class="section-heading">
+                        <h5 class="mb-0">{{ $t('Items') }}</h5>
+                    </div>
                     <div v-if="errors.items" class="error-msg mb-2">{{ errors.items }}</div>
 
-                    <div class="table-responsive">
-                        <table class="table table-bordered align-middle">
+                    <div class="table-responsive items-table-wrap">
+                        <table class="table table-bordered align-middle items-table mb-0">
                             <thead>
                                 <tr>
                                     <th style="width: 240px;">{{ $t('Product Name') }}</th>
@@ -197,12 +184,10 @@
                         </table>
                     </div>
 
-                    <v-btn type="button" class="text-none mb-4" color="grey-lighten-3" rounded="0" variant="flat"
-                        @click="addItem">
-                        {{ $t('+ Add Item') }}
+                    <v-btn type="button" class="text-none mt-3 mb-4 add-item-btn" color="grey-lighten-3" rounded="lg"
+                        variant="flat" @click="addItem">
+                        <i class="fa-solid fa-plus me-1"></i>{{ $t('Add Item') }}
                     </v-btn>
-
-                    <hr>
 
                     <!-- Bottom Fields: Discount, VAT, Attachment & Totals -->
                     <div class="row align-items-start">
@@ -255,7 +240,8 @@
 
                         <!-- Right Side: Calculation Summary -->
                         <div class="col-md-4">
-                            <table class="table table-sm">
+                            <div class="totals-panel">
+                            <table class="table table-sm mb-0">
                                 <tbody>
                                     <tr>
                                         <td>{{ $t('Total Amount') }}</td>
@@ -285,6 +271,7 @@
                                     </tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                     </div>
 
@@ -341,16 +328,16 @@
 
                     <!-- Submit / Cancel Buttons -->
                     <div class="row mt-4">
-                        <div class="col-md-12 d-flex gap-2">
-                            <v-btn type="submit" class="text-none text-white" color="blue-darken-4" rounded="0"
+                        <div class="col-md-12 d-flex flex-wrap gap-2 form-actions">
+                            <v-btn type="submit" class="text-none text-white" color="blue-darken-4" rounded="lg"
                                 variant="flat" :disabled="isSubmitting" :loading="isSubmitting">
                                 {{ isEdit ? $t('Update') : $t('Submit') }}
                             </v-btn>
-                            <v-btn type="button" class="text-none" color="blue-darken-4" rounded="0"
+                            <v-btn type="button" class="text-none" color="blue-darken-4" rounded="lg"
                                 variant="outlined" :disabled="isSubmitting" @click="handleGenerateChallan">
                                 {{ $t('Generate Challan') }}
                             </v-btn>
-                            <v-btn type="button" class="text-none" color="grey-lighten-2" rounded="0" variant="flat"
+                            <v-btn type="button" class="text-none" color="grey-lighten-2" rounded="lg" variant="flat"
                                 @click="$emit('cancel')">
                                 {{ $t('Cancel') }}
                             </v-btn>
@@ -431,7 +418,9 @@ const selectedConcernCompany = computed(() =>
 // Signature By choices come from the selected concern company's signers; keep a
 // saved name selectable even when it is not one of them (e.g. editing old data).
 const signatureByChoices = computed(() => {
-    const configured = selectedConcernCompany.value?.signature_by ?? [];
+    if (!selectedConcernCompany.value) return [];
+
+    const configured = selectedConcernCompany.value.signature_by ?? [];
     const names = configured.length ? configured : DEFAULT_SIGNATURE_NAMES;
     const choices = names.map((name, index) => ({ id: index, name }));
 
@@ -445,7 +434,12 @@ const signatureByChoices = computed(() => {
 watch(() => form.quotation_for, () => {
     if (loadingQuotation.value) return;
 
-    const configured = selectedConcernCompany.value?.signature_by ?? [];
+    if (!selectedConcernCompany.value) {
+        form.signature_by = '';
+        return;
+    }
+
+    const configured = selectedConcernCompany.value.signature_by ?? [];
     const names = configured.length ? configured : DEFAULT_SIGNATURE_NAMES;
 
     if (form.signature_by && !names.includes(form.signature_by)) {
@@ -640,6 +634,16 @@ const handleSubmit = async () => {
 
     errors.value = {};
 
+    if (!form.quotation_for) {
+        errors.value = { quotation_for: t('Select Company') };
+        return;
+    }
+
+    if (!form.signature_by) {
+        errors.value = { signature_by: t('Select Employee') };
+        return;
+    }
+
     if (totals.value.discountAmount > totals.value.totalAmount) {
         errors.value = { discount_amount: t('The discount cannot be greater than the total amount.') };
         return;
@@ -833,6 +837,118 @@ watch(
 </script>
 
 <style scoped>
+
+.quotation-form-card {
+    margin-top: 15px;
+    padding: 20px 24px !important;
+    border-radius: 14px !important;
+    border: 1px solid #eef2f7;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05);
+}
+
+.quotation-form :deep(.form-control),
+.quotation-form :deep(.form-select) {
+    border-radius: 8px;
+    border-color: #dbe3ee;
+    min-height: 38px;
+    font-size: 13.5px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.quotation-form :deep(textarea.form-control) {
+    min-height: 72px;
+}
+
+.quotation-form :deep(.form-control:focus),
+.quotation-form :deep(.form-select:focus) {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.quotation-form label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 5px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.section-heading h5 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.items-table-wrap {
+    border: 1px solid #e9eef5;
+    border-radius: 12px;
+    overflow: auto;
+}
+
+.items-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    border-color: #e9eef5;
+    padding: 10px 12px;
+}
+
+.items-table td {
+    border-color: #eef2f7;
+    padding: 10px 12px;
+    vertical-align: middle;
+}
+
+.items-table tbody tr:hover > td {
+    background: #f8fbff;
+}
+
+.add-item-btn {
+    border-radius: 8px !important;
+    font-weight: 600;
+}
+
+.totals-panel {
+    background: #f8fafc;
+    border: 1px solid #e9eef5;
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+
+.totals-panel td {
+    padding: 6px 4px;
+    font-size: 13.5px;
+    color: #334155;
+}
+
+.totals-panel tr:last-child td {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 10px;
+    color: #111827;
+}
+
+.form-actions .v-btn {
+    border-radius: 8px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-actions .v-btn:hover {
+    transform: translateY(-1px);
+}
+
 .terms-panel {
     border: 1px solid #e0e6ed;
     border-radius: 10px;

@@ -1,12 +1,16 @@
 <template lang="html">
-    <Breadcrumb title="Edit Purchase" buttonText="Back Purchases" :buttonLink="{ name: 'admin_purchases_list' }"
-        buttonIcon="list" />
-
-    <div class="main-content-wrapper mt-4">
+    <div class="main-content-wrapper mt-3">
         <div class="container-fluid">
+            <div class="page-header">
+                <h4 class="page-title mb-0">{{ $t('Edit Purchase') }}</h4>
+                <v-btn class="text-none back-btn" color="blue-darken-3" variant="outlined" rounded="lg"
+                    @click="router.push({ name: 'admin_purchases_list' })">
+                    <i class="fa-solid fa-arrow-left me-2"></i>{{ $t('Back Purchases') }}
+                </v-btn>
+            </div>
             <div class="row">
                 <div class="col-md-12">
-                    <v-card style="padding: 5px; margin: 15px 0px;">
+                    <v-card style="padding: 5px; margin: 0 0 15px;">
                         <form @submit.prevent="handleSubmit">
                             <div class="row">
                                 <div class="col-md-4">
@@ -152,7 +156,6 @@
 </template>
 <script setup>
 import axios from 'axios';
-import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import AttachmentInput from '@/components/common/AttachmentInput.vue';
 import EmployeeSelect from '@/components/common/EmployeeSelect.vue';
 import InvoiceLineItems, { emptyInvoiceItem, toInvoiceFormItem, SELECT_PRODUCT } from '@/components/common/InvoiceLineItems.vue';
@@ -264,3 +267,32 @@ onMounted(async () => {
     loadProducts()
 })
 </script>
+
+<style scoped>
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+
+.page-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.back-btn {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.back-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+
+</style>

@@ -5,23 +5,23 @@
             <!-- Header: page title on the left, view buttons on the right -->
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3 mb-3">
                 <div class="d-flex align-items-center gap-2">
-                    <v-btn v-if="activeView !== 'list'" class="text-none" color="blue-darken-3" variant="outlined"
-                        rounded="0" @click="setView('list')">
-                        <i class="fa-solid fa-arrow-left me-2"></i>{{ $t('Back') }}
-                    </v-btn>
                     <h4 class="page-title mb-0">{{ $t(currentView.title) }}</h4>
                 </div>
 
-                <div class="d-flex align-center gap-2">
+                <div class="d-flex align-center flex-wrap gap-2">
                     <v-btn v-for="view in headerViews" :key="view.key" class="text-none"
                         :class="{ 'text-white': activeView === view.key }" :color="view.color"
-                        :variant="activeView === view.key ? 'flat' : 'outlined'" rounded="0" @click="setView(view.key)">
+                        :variant="activeView === view.key ? 'flat' : 'outlined'" rounded="lg" @click="setView(view.key)">
                         <i class="fa-solid me-1" :class="view.icon"></i> {{ $t(view.label) }}
                     </v-btn>
                     <v-btn v-if="can(['settings.update'])" class="text-none" color="blue-grey-darken-2"
-                        variant="outlined" rounded="0" @click="termsOpen = true">
+                        variant="outlined" rounded="lg" @click="termsOpen = true">
                         <i class="fa-solid fa-file-contract me-1"></i>
                         {{ $t('Quotation T&C') }}
+                    </v-btn>
+                    <v-btn v-if="activeView !== 'list'" class="text-none back-btn" color="blue-darken-3"
+                        variant="outlined" rounded="lg" @click="setView('list')">
+                        <i class="fa-solid fa-arrow-left me-2"></i>{{ $t('Back') }}
                     </v-btn>
                 </div>
             </div>
@@ -206,11 +206,11 @@ const termsOpen = ref(false);
 
 const { can } = usePermission();
 
-// The list view is the default screen and the add/edit views have their own
-// Back button, so those tabs are not repeated in the header.
-const headerViews = computed(() => views.filter(
-    (view) => !['list', 'edit'].includes(view.key) && (!view.permission || can([view.permission]))
-));
+// The "New" button is only shown on the list view; the add/edit views show
+// the Back button in its place.
+const headerViews = computed(() => activeView.value === 'list'
+    ? views.filter((view) => view.key === 'add' && (!view.permission || can([view.permission])))
+    : []);
 
 const currentView = computed(() => views.find((view) => view.key === activeView.value) ?? views[0]);
 
@@ -339,3 +339,13 @@ onMounted(() => {
     loadCustomers();
 });
 </script>
+<style scoped>
+.back-btn {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.back-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+</style>

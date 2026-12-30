@@ -377,7 +377,7 @@ class AssetSetupSeeder extends Seeder
         ];
 
         foreach ($suppliers as $index => [$name, $contact, $email, $address]) {
-            $service->create([
+            $supplier = $service->create([
                 'name' => $name,
                 'email' => $email,
                 'phone' => '0175500'.str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT),
@@ -386,6 +386,7 @@ class AssetSetupSeeder extends Seeder
                 'contact_person' => $contact,
                 'contact_person_phone' => '0185500'.str_pad((string) ($index + 1), 4, '0', STR_PAD_LEFT),
             ]);
+            $service->approve($supplier);
         }
     }
 

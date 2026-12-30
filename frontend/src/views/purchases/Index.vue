@@ -1,12 +1,16 @@
 <template lang="html">
-    <Breadcrumb title="All Purchases" buttonText="Add Purchase" :buttonLink="{ name: 'admin_purchase_add' }"
-        buttonIcon="fa-solid fa-cart-plus" />
-
-    <div class="main-content-wrapper mt-4">
+    <div class="main-content-wrapper mt-3">
         <div class="container-fluid">
+            <div class="page-header">
+                <h4 class="page-title mb-0">{{ $t('All Purchases') }}</h4>
+                <v-btn class="text-none back-btn" color="blue-darken-3" variant="outlined" rounded="lg"
+                    @click="router.push({ name: 'admin_purchase_add' })">
+                    <i class="fa-solid fa-cart-plus me-2"></i>{{ $t('Add Purchase') }}
+                </v-btn>
+            </div>
 
             <!-- Table Card -->
-            <v-card style="padding: 5px; margin-top: 15px;">
+            <v-card style="padding: 5px;">
                 <div class="row">
                     <div class="col-md-12 mb-2">
                         <div class="row align-items-center">
@@ -180,7 +184,6 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 import { toast } from 'vue3-toastify';
 import BasePagination from '@/components/common/BasePagination.vue';
-import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import ApprovalBadge from '@/components/common/ApprovalBadge.vue';
 import { useApproval } from '@/composables/useApproval';
 import { usePermanentDelete } from '@/composables/usePermanentDelete';
@@ -190,7 +193,9 @@ import { useFetch } from '@/composables/useFetch';
 import { usePermission } from '@/composables/usePermission';
 import { usePrintable } from '@/composables/usePrintable';
 import { t } from '@/i18n';
+import { useRouter } from 'vue-router';
 
+const router = useRouter();
 const { can } = usePermission()
 const { printInvoice } = usePrintable()
 
@@ -280,6 +285,32 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+
+.page-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.back-btn {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.back-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+
 .purchases-table {
     width: 100%;
     table-layout: fixed;

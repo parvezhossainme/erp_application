@@ -1,13 +1,17 @@
 <template lang="html">
-    <Breadcrumb title="Add New Purchase" buttonText="Back Purchases" :buttonLink="{ name: 'admin_purchases_list' }"
-        buttonIcon="list" />
-
-    <div class="main-content-wrapper mt-4">
+    <div class="main-content-wrapper mt-3">
         <div class="container-fluid">
+            <div class="page-header">
+                <h4 class="page-title mb-0">{{ $t('Add New Purchase') }}</h4>
+                <v-btn class="text-none back-btn" color="blue-darken-3" variant="outlined" rounded="lg"
+                    @click="router.push({ name: 'admin_purchases_list' })">
+                    <i class="fa-solid fa-arrow-left me-2"></i>{{ $t('Back Purchases') }}
+                </v-btn>
+            </div>
             <div class="row">
                 <div class="col-md-12">
-                    <v-card style="padding: 5px; margin: 15px 0px;">
-                        <form @submit.prevent="handleSubmit">
+                    <v-card class="purchase-form-card">
+                        <form class="purchase-form" @submit.prevent="handleSubmit">
                             <div class="row">
                                 <div class="col-md-4">
                                     <div class="form-group mb-3">
@@ -69,16 +73,16 @@
                                     </div>
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <WorkOrderOptionSelect v-model="form.work_order_id" :error="errors.work_order_id" />
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <EmployeeSelect v-model="form.purchased_by_id" :label="$t('Purchase By:')"
                                         :error="errors.purchased_by_id" />
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <div class="form-group mb-3">
                                         <label for="debit_account_id">{{ $t('Debit Account:') }}</label>
                                         <select id="debit_account_id" class="form-control" v-model="form.debit_account_id">
@@ -94,7 +98,7 @@
                                     </div>
                                 </div>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <div class="form-group mb-3">
                                         <label for="credit_account_id">{{ $t('Credit Account:') }}</label>
                                         <select id="credit_account_id" class="form-control" v-model="form.credit_account_id">
@@ -117,7 +121,9 @@
                                 </div>
                             </div>
 
-                            <hr>
+                            <div class="section-heading">
+                                <h5 class="mb-0">{{ $t('Items') }}</h5>
+                            </div>
 
                             <InvoiceLineItems v-model:items="form.items" v-model:overall-discount="form.overall_discount"
                                 v-model:overall-vat="form.overall_vat" :products="products" :errors="errors"
@@ -127,10 +133,10 @@
                                 </template>
                             </InvoiceLineItems>
 
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <v-btn type="submit" class="text-none text-white mr-2" color="blue-darken-4"
-                                        rounded="0" variant="flat" :disabled="isSubmitting" :loading="isSubmitting">
+                            <div class="row mt-3">
+                                <div class="col-md-12 d-flex flex-wrap gap-2 form-actions">
+                                    <v-btn type="submit" class="text-none text-white" color="blue-darken-4"
+                                        rounded="lg" variant="flat" :disabled="isSubmitting" :loading="isSubmitting">
                                         {{ $t('Submit') }}
                                     </v-btn>
                                 </div>
@@ -144,7 +150,6 @@
 
 </template>
 <script setup>
-import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import AttachmentInput from '@/components/common/AttachmentInput.vue';
 import EmployeeSelect from '@/components/common/EmployeeSelect.vue';
 import InvoiceLineItems, { emptyInvoiceItem, SELECT_PRODUCT } from '@/components/common/InvoiceLineItems.vue';
@@ -212,3 +217,95 @@ onMounted(() => {
     loadAccounts()
 })
 </script>
+
+<style scoped>
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+
+.page-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.back-btn {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.back-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+
+.purchase-form-card {
+    margin: 0 0 15px;
+    padding: 20px 24px !important;
+    border-radius: 14px !important;
+    border: 1px solid #eef2f7;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05);
+}
+
+.purchase-form :deep(.form-control),
+.purchase-form :deep(.form-select) {
+    border-radius: 8px;
+    border-color: #dbe3ee;
+    min-height: 38px;
+    font-size: 13.5px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.purchase-form :deep(textarea.form-control) {
+    min-height: 72px;
+}
+
+.purchase-form :deep(.form-control:focus),
+.purchase-form :deep(.form-select:focus) {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.purchase-form :deep(label) {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 5px;
+}
+
+.purchase-form :deep(.items-heading) {
+    display: none;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.section-heading h5 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.form-actions .v-btn {
+    border-radius: 8px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-actions .v-btn:hover {
+    transform: translateY(-1px);
+}
+</style>

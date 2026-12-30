@@ -1,12 +1,12 @@
 <template>
-    <h5 class="mb-3">{{ $t('Items') }}</h5>
+    <h5 class="items-heading mb-3">{{ $t('Items') }}</h5>
     <div v-if="errors.items" class="error-msg mb-2">{{ errors.items }}</div>
 
     <div class="table-responsive">
         <table class="table table-bordered align-middle">
             <thead>
                 <tr v-if="productNameLayout">
-                    <th>{{ $t('Product Name') }}</th>
+                    <th style="width: 240px;">{{ $t('Product Name') }}</th>
                     <th style="width: 90px;">{{ $t('Qty') }}</th>
                     <th style="width: 110px;">{{ $t('Unit') }}</th>
                     <th style="width: 120px;">{{ $t('Unit Price') }}</th>
