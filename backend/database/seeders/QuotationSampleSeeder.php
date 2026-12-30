@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\CompanySetting;
 use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\InventoryUnit;
@@ -73,14 +74,18 @@ class QuotationSampleSeeder extends Seeder
             ];
 
             foreach ($samples as $sample) {
-                $customer = Customer::query()->where('name', $sample['customer'])->first();
-                $concernCompany = ConcernCompany::query()->where('name', $sample['concern_company'])->first();
+                $customer = Customer::query()->firstOrCreate(
+                    ['name' => $sample['customer']],
+                    ['active_status' => true],
+                );
 
-                if (! $customer || ! $concernCompany) {
-                    $this->command?->warn("Skipping {$sample['invoice_number']}: missing customer or sub-company.");
-
-                    continue;
-                }
+                $concernCompany = ConcernCompany::query()->firstOrCreate(
+                    ['name' => $sample['concern_company']],
+                    [
+                        'company_setting_id' => CompanySetting::query()->oldest('id')->value('id'),
+                        'is_active' => true,
+                    ],
+                );
 
                 $units = InventoryUnit::query()->pluck('id', 'short_name');
 
@@ -133,7 +138,7 @@ class QuotationSampleSeeder extends Seeder
                         ];
                     })->all());
 
-                    $termIds = QuotationTerm::query()->whereIn('id', $sample['terms'])->pluck('id')->all();
+                    $termIds = QuotationTerm::query()->whereIn('sort_order', $sample['terms'])->pluck('id')->all();
                     $quotation->terms()->sync($termIds);
                 }
             }

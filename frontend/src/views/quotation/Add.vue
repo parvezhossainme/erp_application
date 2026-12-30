@@ -172,7 +172,7 @@
                                             <template v-if="item.product_id === ''">
                                                 <input type="text" class="form-control form-control-sm"
                                                     :id="`item-name-${index}`" :aria-label="$t('Item Name:')"
-                                                    v-model="item.item_name" required />
+                                                    v-model="item.item_name" />
                                                 <div v-if="errors[`items.${index}.item_name`]" class="error-msg">
                                                     {{ errors[`items.${index}.item_name`] }}
                                                 </div>

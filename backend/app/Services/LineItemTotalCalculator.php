@@ -42,7 +42,7 @@ class LineItemTotalCalculator
                 'product_id' => $item['product_id'] ?? null,
                 // A product line is named by its product, so only a
                 // free-text line keeps a name of its own.
-                'item_name' => empty($item['product_id']) ? $item['item_name'] : null,
+                'item_name' => empty($item['product_id']) ? ($item['item_name'] ?? null) : null,
                 'description' => $item['description'] ?? null,
                 'qty' => $qty,
                 'unit_id' => $item['unit_id'] ?? null,

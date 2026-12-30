@@ -44,7 +44,7 @@ class UpdateQuotationRequest extends FormRequest
             'term_ids.*' => ['integer', Rule::exists('quotation_terms', 'id')->whereNull('deleted_at')],
 
             'items' => ['sometimes', 'required', 'array', 'min:1'],
-            'items.*.item_name' => ['required', 'string', 'max:255'],
+            'items.*.item_name' => ['nullable', 'string', 'max:255'],
             'items.*.description' => ['nullable', 'string', 'max:1000'],
             'items.*.unit_id' => ['nullable', 'integer', Rule::exists('inventory_units', 'id')],
             'items.*.count' => ['nullable', 'numeric', 'min:0'],

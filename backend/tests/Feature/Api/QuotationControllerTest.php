@@ -86,6 +86,29 @@ describe('quotations', function () {
 
         expect(Quotation::find($quotationId))->toBeNull();
     });
+
+    it('allows a line item without an item name', function () {
+        $actor = adminUser();
+        $customer = Customer::factory()->create();
+        $concernCompany = ConcernCompany::create(['name' => 'Acme Division']);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/quotations', [
+                'customer_id' => $customer->id,
+                'concern_company_id' => $concernCompany->id,
+                'signature_by' => 'MD. Sohel Rana',
+                'invoice_number' => 'QTN-TEST-NONAME',
+                'issue_date' => '2026-12-16',
+                'items' => [[
+                    'description' => 'Only a description line',
+                    'qty' => 1,
+                    'unit_price' => 100,
+                ]],
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.items.0.item_name', null)
+            ->assertJsonPath('data.items.0.description', 'Only a description line');
+    });
 });
 
 describe('options', function () {

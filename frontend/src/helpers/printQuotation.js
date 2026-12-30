@@ -39,7 +39,8 @@ const buildHtml = (quotation, company = {}) => {
     const rows = items.map((item, index) => {
         const lineTotal = (Number(item.qty) || 0) * (Number(item.unit_price) || 0)
         const unit = (item.unit_short_name || item.unit_name || '').toString()
-        const name = item.item_name ? `<strong>${escapeHtml(item.item_name)}</strong>` : ''
+        const nameText = (item.item_name || '').trim()
+        const name = nameText ? `<strong>${escapeHtml(nameText)}</strong>` : ''
         const description = item.description ? withBreaks(item.description) : ''
 
         return `
