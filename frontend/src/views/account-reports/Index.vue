@@ -141,7 +141,8 @@
                         <thead>
                             <tr>
                                 <th v-for="column in columns" :key="column.key"
-                                    :class="column.align === 'right' ? 'text-right' : 'text-left'">
+                                    :class="column.align === 'right' ? 'text-right' : 'text-left'"
+                                    :style="column.width ? { width: column.width } : null">
                                     {{ $t(column.label) }}
                                 </th>
                             </tr>
@@ -157,9 +158,11 @@
                                     {{ message ? $t(message) : $t('No records found.') }}
                                 </td>
                             </tr>
-                            <tr v-else v-for="(row, index) in rows" :key="index" :class="{ 'fw-bold': row.__emphasis }">
+                            <tr v-else v-for="(row, index) in rows" :key="index"
+                                :class="{ 'fw-bold': row.__emphasis || row.__group, 'bg-light': row.__group }">
                                 <td v-for="column in columns" :key="column.key"
-                                    :class="column.align === 'right' ? 'text-right' : column.toggle ? 'text-center' : 'text-left'">
+                                    :class="column.align === 'right' ? 'text-right' : column.toggle ? 'text-center' : 'text-left'"
+                                    :style="[column.width ? { width: column.width } : null, cellStyle(row, column)]">
                                     <input v-if="column.toggle && !row.__label" type="checkbox" class="form-check-input"
                                         :checked="!!row[column.key]" :disabled="!column.toggle.enabled() || toggling"
                                         @change="column.toggle.onChange(row, $event.target)" />
@@ -297,7 +300,7 @@ const reports = {
         required: ['from_date', 'to_date'],
         columns: () => filters.report_type === 'as_of_period'
             ? [
-                column('account_no', 'Account No'),
+                column('account_no', 'Account No', { width: '120px' }),
                 column('account_name', 'Account Name'),
                 moneyColumn('opening_debit', 'Opening Debit'),
                 moneyColumn('opening_credit', 'Opening Credit'),
@@ -307,7 +310,7 @@ const reports = {
                 moneyColumn('closing_credit', 'Closing Credit'),
             ]
             : [
-                column('account_no', 'Account No'),
+                column('account_no', 'Account No', { width: '120px' }),
                 column('account_name', 'Account Name'),
                 moneyColumn('debit', 'Debit'),
                 moneyColumn('credit', 'Credit'),
@@ -320,7 +323,7 @@ const reports = {
         endpoint: `${BASE}/ledger-balances`,
         filters: ['accountType', 'toDate'],
         columns: () => [
-            column('account_no', 'Account No'),
+            column('account_no', 'Account No', { width: '120px' }),
             column('account_name', 'Account Name'),
             column('account_type', 'Account Type', { format: text }),
             column('parent_name', 'Group'),
@@ -375,7 +378,7 @@ const reports = {
         endpoint: `${BASE}/balance-sheet-details`,
         filters: ['toDate'],
         columns: () => [
-            column('account_no', 'Account No'),
+            column('account_no', 'Account No', { width: '120px' }),
             column('account_name', 'Particulars'),
             moneyColumn('amount', 'Amount'),
         ],
@@ -630,9 +633,18 @@ const reports = {
     },
 }
 
-// A balance sheet section: its heading, one line per account, then its total line(s).
+// A balance sheet section: its heading, the account tree (parents then their
+// children, indented by depth), then its total line(s).
 function balanceSheetSection(heading, accounts, totalRows) {
-    return [labelRow('account_name', heading), ...accounts, ...totalRows]
+    return [
+        labelRow('account_name', heading),
+        ...accounts.map((account) => ({
+            ...account,
+            __group: !!account.is_group,
+            __indent: (Number(account.depth) || 0) * 20,
+        })),
+        ...totalRows,
+    ]
 }
 
 function balancedNote(data) {
@@ -737,6 +749,14 @@ const cell = (col, row) => {
     const value = row[col.key]
     if ((row.__label || row.__translate) && col.key === Object.keys(row)[0]) return text(value)
     return col.format ? col.format(value, row) : (value ?? '')
+}
+
+const cellStyle = (row, column) => {
+    if (row.__indent && column.key === 'account_name') {
+        return { paddingLeft: `${16 + row.__indent}px` }
+    }
+
+    return {}
 }
 
 // Only the filters the report uses are sent; empty dates and lists are left out.

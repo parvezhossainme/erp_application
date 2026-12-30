@@ -658,28 +658,93 @@ class AccountReportService
     public function balanceSheetDetails(?string $toDate = null): array
     {
         $balances = $this->netByAccount(fn (Builder $query) => $query
-            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate)))
-            ->reject(fn (float $net) => $net == 0);
+            ->when($toDate, fn (Builder $query) => $query->whereDate('account_transactions.date', '<=', $toDate)));
 
         $accounts = ChartOfAccount::query()
             ->with('parent:id,name')
-            ->whereIn('id', $balances->keys())
             ->whereIn('account_type_id', [AccountType::ASSET, AccountType::LIABILITY, AccountType::OWNER_EQUITY])
             ->orderBy('account_number')
             ->orderBy('id')
             ->get();
 
-        $section = fn (int $accountTypeId, int $sign) => $accounts
-            ->where('account_type_id', $accountTypeId)
-            ->map(fn (ChartOfAccount $account) => [
-                'account_id' => $account->id,
-                'account_no' => $account->account_number,
-                'account_name' => $account->name,
-                'parent_name' => $account->parent?->name,
-                'amount' => $sign * (float) $balances[$account->id] + 0.0,
-            ])
-            ->values()
-            ->all();
+        $section = function (int $accountTypeId, int $sign) use ($accounts, $balances): array {
+            $typeAccounts = $accounts->where('account_type_id', $accountTypeId)->keyBy('id');
+
+            $included = [];
+            foreach ($typeAccounts as $account) {
+                if ((float) ($balances[$account->id] ?? 0) == 0) {
+                    continue;
+                }
+
+                $node = $account;
+                while ($node && ! isset($included[$node->id])) {
+                    $included[$node->id] = $node;
+                    $node = $node->parent_id ? $typeAccounts->get($node->parent_id) : null;
+                }
+            }
+
+            if ($included === []) {
+                return [];
+            }
+
+            $included = collect($included)
+                ->sortBy(fn (ChartOfAccount $account) => sprintf('%s|%010d', $account->account_number ?? '', $account->id))
+                ->values();
+            $includedIds = $included->pluck('id')->flip();
+            $children = $included->groupBy('parent_id');
+
+            $subtotals = [];
+            $computeNode = function (ChartOfAccount $account) use (&$computeNode, $children, $balances, $sign, &$subtotals): float {
+                $total = $sign * (float) ($balances[$account->id] ?? 0);
+
+                foreach ($children->get($account->id, collect()) as $child) {
+                    $total += $computeNode($child);
+                }
+
+                return $subtotals[$account->id] = $total;
+            };
+
+            $roots = $included->filter(fn (ChartOfAccount $account) => $account->parent_id === null || ! $includedIds->has($account->parent_id));
+
+            foreach ($roots as $root) {
+                $computeNode($root);
+            }
+
+            $rows = [];
+            $walk = function (ChartOfAccount $account, int $depth) use (&$walk, $children, $balances, $subtotals, &$rows): void {
+                $skip = $account->parent_id === null
+                    && ! $account->is_transaction
+                    && (float) ($balances[$account->id] ?? 0) == 0;
+
+                if ($skip) {
+                    foreach ($children->get($account->id, collect()) as $child) {
+                        $walk($child, $depth);
+                    }
+
+                    return;
+                }
+
+                $rows[] = [
+                    'account_id' => $account->id,
+                    'account_no' => $account->account_number,
+                    'account_name' => $account->name,
+                    'parent_name' => $account->parent?->name,
+                    'depth' => $depth,
+                    'is_group' => ! $account->is_transaction,
+                    'amount' => round($subtotals[$account->id] ?? 0, 2) + 0.0,
+                ];
+
+                foreach ($children->get($account->id, collect()) as $child) {
+                    $walk($child, $depth + 1);
+                }
+            };
+
+            foreach ($roots as $root) {
+                $walk($root, 0);
+            }
+
+            return $rows;
+        };
 
         return [
             'to_date' => $toDate,
