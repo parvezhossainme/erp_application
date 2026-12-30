@@ -107,7 +107,7 @@
             </template>
         </div>
 
-        <v-dialog v-model="sectionOpen" :max-width="activeSection?.id === 'due' ? 1200 : 900"
+        <v-dialog v-model="sectionOpen" :max-width="activeSection?.id === 'bill_not_submitted' ? 1200 : 900"
             @after-enter="drawMonthlyChart" @after-leave="destroyMonthlyChart">
             <v-card v-if="activeSection && data">
                 <v-card-title class="d-flex justify-content-between align-items-center">
@@ -179,9 +179,9 @@
                         </div>
                     </template>
 
-                    <template v-else-if="activeSection.id === 'due'">
+                    <template v-else-if="activeSection.id === 'bill_not_submitted'">
                         <div class="d-flex justify-content-end mb-2">
-                            <span class="badge bg-danger fs-6">{{ $t('Outstanding') }}: {{ money(data.outstanding_due.amount) }}</span>
+                            <span class="badge bg-danger fs-6">{{ $t('Bill Not Submitted') }}: {{ money(data.bill_not_submitted.amount) }}</span>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-striped table-hover align-middle mb-0">
@@ -196,7 +196,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-for="row in data.due_rows" :key="row.id">
+                                    <tr v-for="row in data.bill_not_submitted_rows" :key="row.id">
                                         <td>{{ row.customer_name }}</td>
                                         <td>{{ row.work_order_no }}</td>
                                         <td>{{ row.work_title }}</td>
@@ -204,13 +204,13 @@
                                         <td class="text-end">{{ money(row.paid_amount) }}</td>
                                         <td class="text-end text-danger fw-semibold">{{ money(row.due_amount) }}</td>
                                     </tr>
-                                    <tr v-if="!data.due_rows.length">
+                                    <tr v-if="!data.bill_not_submitted_rows.length">
                                         <td colspan="6" class="text-center text-muted py-3">
-                                            {{ $t('No completed work orders with an outstanding due.') }}
+                                            {{ $t('No completed work orders without a bill.') }}
                                         </td>
                                     </tr>
                                 </tbody>
-                                <tfoot v-if="data.due_rows.length">
+                                <tfoot v-if="data.bill_not_submitted_rows.length">
                                     <tr class="fw-bold">
                                         <td colspan="3">{{ $t('Total') }}</td>
                                         <td class="text-end">{{ money(dueTotals.total) }}</td>
@@ -326,8 +326,8 @@ const cards = computed(() => {
             color: '#16a34a', sub: `${d.completed.count} ${t('completed')}`,
         },
         {
-            id: 'outstanding_due', label: 'Outstanding Due', amount: d.outstanding_due.amount, icon: 'fa-solid fa-hourglass-half',
-            color: '#dc2626', sub: `${d.outstanding_due.count} ${t('completed work orders unpaid')}`,
+            id: 'bill_not_submitted', label: 'Bill Not Submitted', amount: d.bill_not_submitted.amount, icon: 'fa-solid fa-hourglass-half',
+            color: '#dc2626', sub: `${d.bill_not_submitted.count} ${t('completed work orders without a bill')}`,
         },
         {
             id: 'sales', label: 'Total Sales', amount: d.sales_summary.total_sales, icon: 'fa-solid fa-cart-shopping',
@@ -362,8 +362,8 @@ const sections = computed(() => {
             color: '#0891b2', sub: `${d.monthly_sales.length} ${t('months')}`,
         },
         {
-            id: 'due', label: 'Due Details (Completed Work Orders)', amount: d.outstanding_due.amount, icon: 'fa-solid fa-file-invoice-dollar',
-            color: '#dc2626', sub: `${d.outstanding_due.count} ${t('completed work orders unpaid')}`,
+            id: 'bill_not_submitted', label: 'Bill Not Submitted Details', amount: d.bill_not_submitted.amount, icon: 'fa-solid fa-file-invoice-dollar',
+            color: '#dc2626', sub: `${d.bill_not_submitted.count} ${t('completed work orders without a bill')}`,
         },
     ]
 })
@@ -396,7 +396,7 @@ const duePrintColumns = [
 
 const sectionPrintRows = computed(() => {
     if (activeSection.value?.id === 'monthly') return data.value.monthly_sales
-    if (activeSection.value?.id === 'due') return data.value.due_rows
+    if (activeSection.value?.id === 'bill_not_submitted') return data.value.bill_not_submitted_rows
     return []
 })
 
@@ -456,7 +456,7 @@ const detailsDateRange = computed(() => {
 })
 
 const detailsColumns = computed(() => (
-    ['work_orders', 'completed', 'outstanding_due'].includes(detailsCard.value?.id) ? workOrderColumns : invoiceColumns
+    ['work_orders', 'completed', 'bill_not_submitted'].includes(detailsCard.value?.id) ? workOrderColumns : invoiceColumns
 ))
 const detailsRows = computed(() => detailsData.value?.rows ?? [])
 
@@ -520,7 +520,7 @@ const printDetails = () => {
 }
 
 const dueTotals = computed(() => {
-    const rows = data.value.due_rows
+    const rows = data.value.bill_not_submitted_rows
     const sum = (key) => rows.reduce((total, row) => total + row[key], 0)
     return { total: sum('total_amount'), paid: sum('paid_amount'), due: sum('due_amount') }
 })

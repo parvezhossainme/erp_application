@@ -1033,12 +1033,13 @@ describe('work order collections', function () {
 });
 
 describe('sales dashboard', function () {
-    it('summarises work orders by status and lists completed work orders still owing money', function () {
+    it('summarises work orders by status and lists completed work orders without a bill', function () {
         $customer = Customer::factory()->create(['name' => 'Dash Customer']);
         $completed = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 10000, 'status' => 'Completed']);
         $settled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 4000, 'status' => 'Completed']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'In Progress']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-07-04', 'total_amount' => 9999, 'status' => 'Pending']);
+        Sale::factory()->for($customer)->withTotal(4000)->create(['work_order_id' => $settled->id, 'issue_date' => '2026-05-03']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $completed->id, 'debit' => 0, 'credit' => 2500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $completed->id, 'debit' => 0, 'credit' => 900, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-11', 'status' => false]);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 0, 'credit' => 4000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-12']);
@@ -1050,12 +1051,12 @@ describe('sales dashboard', function () {
             ->assertJsonPath('data.work_orders.total_amount', 17000)
             ->assertJsonPath('data.completed.count', 2)
             ->assertJsonPath('data.completed.total_amount', 14000)
-            ->assertJsonPath('data.outstanding_due.count', 1)
-            ->assertJsonPath('data.outstanding_due.amount', 7500)
-            ->assertJsonCount(1, 'data.due_rows')
-            ->assertJsonPath('data.due_rows.0.customer_name', 'Dash Customer')
-            ->assertJsonPath('data.due_rows.0.paid_amount', 2500)
-            ->assertJsonPath('data.due_rows.0.due_amount', 7500)
+            ->assertJsonPath('data.bill_not_submitted.count', 1)
+            ->assertJsonPath('data.bill_not_submitted.amount', 10000)
+            ->assertJsonCount(1, 'data.bill_not_submitted_rows')
+            ->assertJsonPath('data.bill_not_submitted_rows.0.customer_name', 'Dash Customer')
+            ->assertJsonPath('data.bill_not_submitted_rows.0.paid_amount', 2500)
+            ->assertJsonPath('data.bill_not_submitted_rows.0.due_amount', 7500)
             ->assertJsonPath('data.status_overview.0.status', 'Pending')
             ->assertJsonPath('data.status_overview.0.count', 0);
     });
@@ -1083,6 +1084,7 @@ describe('sales dashboard', function () {
         $settled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 4000, 'status' => 'Completed']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'Pending']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-07-04', 'total_amount' => 9999, 'status' => 'Pending']);
+        Sale::factory()->for($customer)->withTotal(4000)->create(['work_order_id' => $settled->id, 'issue_date' => '2026-05-03']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $completed->id, 'debit' => 0, 'credit' => 2500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 0, 'credit' => 4000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-12']);
 
@@ -1099,9 +1101,10 @@ describe('sales dashboard', function () {
         $details('card=completed')
             ->assertJsonCount(2, 'data.rows')
             ->assertJsonPath('data.totals.total_amount', 14000);
-        $details('card=outstanding_due')
+        $details('card=bill_not_submitted')
             ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.id', $completed->id)
+            ->assertJsonPath('data.totals.total_amount', 10000)
             ->assertJsonPath('data.totals.due_amount', 7500);
     });
 
