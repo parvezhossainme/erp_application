@@ -3,12 +3,14 @@
 use App\Models\AccountTransactionDetail;
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
+use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\CustomerTransaction;
 use App\Models\IncomeExpenseTransaction;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
+use App\Models\Quotation;
 use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
@@ -983,7 +985,16 @@ describe('bank reconciliation', function () {
 describe('work order collections', function () {
     it("lists each work order's billed, collected and due amounts", function () {
         $customer = Customer::factory()->create(['name' => 'WO Customer']);
-        $workOrder = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 10000, 'retention_percent' => 10, 'status' => 'In Progress']);
+        $concernCompany = ConcernCompany::create(['name' => 'WO Division']);
+        $quotation = Quotation::create([
+            'customer_id' => $customer->id,
+            'concern_company_id' => $concernCompany->id,
+            'invoice_number' => 'Q-WO-1',
+            'issue_date' => '2026-05-01',
+            'total_amount' => 10000,
+            'net_total' => 10000,
+        ]);
+        $workOrder = WorkOrder::factory()->for($customer)->create(['quotation_id' => $quotation->id, 'issue_date' => '2026-05-02', 'total_amount' => 10000, 'retention_percent' => 10, 'status' => 'In Progress']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $workOrder->id, 'debit' => 6000, 'credit' => 0, 'transaction_date' => '2026-05-05']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $workOrder->id, 'debit' => 0, 'credit' => 2500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $workOrder->id, 'debit' => 0, 'credit' => 900, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-11', 'status' => false]);
@@ -995,6 +1006,7 @@ describe('work order collections', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.work_order_no', $workOrder->work_order_no)
+            ->assertJsonPath('data.rows.0.quotation_for', 'WO Division')
             ->assertJsonPath('data.rows.0.customer_name', 'WO Customer')
             ->assertJsonPath('data.rows.0.retention_amount', 1000)
             ->assertJsonPath('data.rows.0.billed_amount', 6000)
@@ -1165,7 +1177,16 @@ describe('customer collections', function () {
 
 describe('work order profitability', function () {
     beforeEach(function () {
-        $this->workOrder = WorkOrder::factory()->create(['work_order_no' => 'WO-PL-1', 'issue_date' => '2026-05-01', 'total_amount' => 20000]);
+        $concernCompany = ConcernCompany::create(['name' => 'WO Division']);
+        $quotation = Quotation::create([
+            'customer_id' => Customer::factory()->create()->id,
+            'concern_company_id' => $concernCompany->id,
+            'invoice_number' => 'Q-WO-PL-1',
+            'issue_date' => '2026-05-01',
+            'total_amount' => 20000,
+            'net_total' => 20000,
+        ]);
+        $this->workOrder = WorkOrder::factory()->create(['quotation_id' => $quotation->id, 'customer_id' => $quotation->customer_id, 'work_order_no' => 'WO-PL-1', 'issue_date' => '2026-05-01', 'total_amount' => 20000]);
         Sale::factory()->withTotal(12000)->create(['customer_id' => $this->workOrder->customer_id, 'work_order_id' => $this->workOrder->id, 'issue_date' => '2026-05-10']);
         Purchase::factory()->withTotal(4000)->create(['work_order_id' => $this->workOrder->id, 'purchase_date' => '2026-05-05']);
         Purchase::factory()->withTotal(999)->create(['work_order_id' => $this->workOrder->id, 'purchase_date' => '2026-07-05']);
@@ -1180,6 +1201,7 @@ describe('work order profitability', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.work_order_no', 'WO-PL-1')
+            ->assertJsonPath('data.rows.0.quotation_for', 'WO Division')
             ->assertJsonPath('data.rows.0.sales_amount', 12000)
             ->assertJsonPath('data.rows.0.other_income_amount', 500)
             ->assertJsonPath('data.rows.0.purchase_amount', 4000)
@@ -1194,8 +1216,10 @@ describe('work order profitability', function () {
             ->getJson("/api/accounting/reports/work-order-details?work_order_id={$this->workOrder->id}&from_date=2026-05-01&to_date=2026-05-31")
             ->assertOk()
             ->assertJsonPath('data.work_order.work_order_no', 'WO-PL-1')
+            ->assertJsonPath('data.work_order.quotation_for', 'WO Division')
             ->assertJsonCount(4, 'data.rows')
             ->assertJsonPath('data.rows.0.type', 'Purchase')
+            ->assertJsonPath('data.rows.0.quotation_for', 'WO Division')
             ->assertJsonPath('data.rows.1.type', 'Expense')
             ->assertJsonPath('data.rows.2.type', 'Income')
             ->assertJsonPath('data.rows.3.type', 'Sale')

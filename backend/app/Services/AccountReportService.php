@@ -1223,7 +1223,7 @@ class AccountReportService
     public function workOrderCollections(?int $customerId, ?string $status, ?string $fromDate, ?string $toDate): array
     {
         $rows = WorkOrder::query()
-            ->with('customer:id,name')
+            ->with(['customer:id,name', 'quotation.concernCompany:id,name'])
             ->withPaymentTotals()
             ->withSum(['transactions as billed_amount' => fn ($query) => $query->where('status', true)->where('transaction_type', 'Invoice')], 'debit')
             ->when($customerId, fn ($query) => $query->where('customer_id', $customerId))
@@ -1237,6 +1237,7 @@ class AccountReportService
                 'id' => $workOrder->id,
                 'work_order_no' => $workOrder->work_order_no,
                 'work_title' => $workOrder->work_title,
+                'quotation_for' => $workOrder->quotation?->concernCompany?->name,
                 'customer_name' => $workOrder->customer?->name,
                 'issue_date' => $workOrder->issue_date?->toDateString(),
                 'status' => $workOrder->status,
@@ -1453,7 +1454,7 @@ class AccountReportService
             ->when($toDate, fn ($query) => $query->whereDate($column, '<=', $toDate));
 
         $rows = WorkOrder::query()
-            ->with('customer:id,name')
+            ->with(['customer:id,name', 'quotation.concernCompany:id,name'])
             ->withSum(['sales as sales_amount' => $inRange('issue_date')], Sale::netTotalSql())
             ->withSum(['purchases as purchase_amount' => $inRange('purchase_date')], Purchase::netTotalSql())
             ->withSum(['incomeExpenses as expense_amount' => $inRange('transaction_date', 'expense')], 'amount')
@@ -1471,6 +1472,7 @@ class AccountReportService
                     'id' => $workOrder->id,
                     'work_order_no' => $workOrder->work_order_no,
                     'work_title' => $workOrder->work_title,
+                    'quotation_for' => $workOrder->quotation?->concernCompany?->name,
                     'customer_name' => $workOrder->customer?->name,
                     'issue_date' => $workOrder->issue_date?->toDateString(),
                     'status' => $workOrder->status,
@@ -1505,6 +1507,9 @@ class AccountReportService
      */
     public function workOrderDetails(WorkOrder $workOrder, ?string $fromDate, ?string $toDate): array
     {
+        $workOrder->loadMissing(['customer:id,name', 'quotation.concernCompany:id,name']);
+        $quotationFor = $workOrder->quotation?->concernCompany?->name;
+
         $inRange = fn ($relation, string $column) => $relation
             ->when($fromDate, fn ($query) => $query->whereDate($column, '>=', $fromDate))
             ->when($toDate, fn ($query) => $query->whereDate($column, '<=', $toDate));
@@ -1516,6 +1521,7 @@ class AccountReportService
             ->map(fn (Sale $sale) => [
                 'date' => $sale->issue_date?->toDateString(),
                 'type' => 'Sale',
+                'quotation_for' => $quotationFor,
                 'reference' => $sale->invoice_number,
                 'party_name' => $sale->customer?->name,
                 'description' => $sale->description,
@@ -1530,6 +1536,7 @@ class AccountReportService
             ->map(fn (Purchase $purchase) => [
                 'date' => $purchase->purchase_date?->toDateString(),
                 'type' => 'Purchase',
+                'quotation_for' => $quotationFor,
                 'reference' => $purchase->invoice_number,
                 'party_name' => $purchase->supplier?->name,
                 'description' => $purchase->description,
@@ -1543,6 +1550,7 @@ class AccountReportService
             ->map(fn (IncomeExpenseTransaction $entry) => [
                 'date' => $entry->transaction_date?->toDateString(),
                 'type' => $entry->type === 'income' ? 'Income' : 'Expense',
+                'quotation_for' => $quotationFor,
                 'reference' => $entry->reference_no,
                 'party_name' => $entry->account?->name,
                 'description' => $entry->description,
@@ -1554,13 +1562,12 @@ class AccountReportService
         $totalIncome = round($rows->sum('income'), 2);
         $totalCost = round($rows->sum('cost'), 2);
 
-        $workOrder->loadMissing('customer:id,name');
-
         return [
             'work_order' => [
                 'id' => $workOrder->id,
                 'work_order_no' => $workOrder->work_order_no,
                 'work_title' => $workOrder->work_title,
+                'quotation_for' => $quotationFor,
                 'customer_name' => $workOrder->customer?->name,
                 'total_amount' => (float) $workOrder->total_amount,
                 'status' => $workOrder->status,

@@ -542,6 +542,7 @@ const reports = {
             column('issue_date', 'Issue Date'),
             column('work_order_no', 'Work Order No'),
             column('work_title', 'Work Title'),
+            column('quotation_for', 'Quotation For'),
             column('customer_name', 'Customer'),
             column('status', 'Status', { format: text }),
             moneyColumn('total_amount', 'Work Order Amount'),
@@ -560,6 +561,7 @@ const reports = {
         columns: () => [
             column('work_order_no', 'Work Order No'),
             column('work_title', 'Work Title'),
+            column('quotation_for', 'Quotation For'),
             column('customer_name', 'Customer'),
             column('status', 'Status', { format: text }),
             moneyColumn('total_amount', 'Work Order Amount'),
@@ -582,6 +584,7 @@ const reports = {
         columns: () => [
             column('date', 'Date'),
             column('type', 'Type', { format: text }),
+            column('quotation_for', 'Quotation For'),
             column('reference', 'Reference No'),
             column('party_name', 'Customer / Supplier / Account'),
             column('description', 'Description'),
