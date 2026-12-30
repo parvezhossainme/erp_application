@@ -30,6 +30,8 @@ class UpdateQuotationRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'concern_company_id' => ['sometimes', 'required', Rule::exists('concern_companies', 'id')->whereNull('deleted_at')],
+            'signature_by' => ['sometimes', 'required', 'string', 'max:255'],
             'invoice_number' => ['sometimes', 'required', 'string', 'max:255', Rule::unique('quotations', 'invoice_number')->ignore($this->route('quotation'))],
             'description' => ['sometimes', 'nullable', 'string'],
             'issue_date' => ['sometimes', 'required', 'date'],

@@ -8,12 +8,13 @@
                         <div class="col-md-4">
                             <div class="form-group mb-3">
                                 <label for="customer_id">{{ $t('Customer:') }}</label>
-                                <select id="customer_id" class="form-select" v-model="form.customer_id" required>
+                                <select id="customer_id" class="form-select" v-model="form.customer_id" :disabled="isEdit" required>
                                     <option value="" disabled>{{ $t('Select a Customer') }}</option>
                                     <option v-for="customer in customers" :key="customer.id" :value="customer.id">
                                         {{ customer.name }}
                                     </option>
                                 </select>
+                                <small v-if="isEdit" class="text-muted">{{ $t('Customer cannot be changed after creation.') }}</small>
                                 <div v-if="errors.customer_id" class="error-msg">{{ errors.customer_id }}</div>
                             </div>
                         </div>
@@ -38,7 +39,7 @@
                             <label for="signature_by">{{ $t('Signature By:') }}</label>
                             <select id="signature_by" class="form-select" v-model="form.signature_by" required>
                                 <option value="" disabled>{{ $t('Select Employee') }}</option>
-                                <option v-for="emp in signatureByOptions" :key="emp.id" :value="emp.name">
+                                <option v-for="emp in signatureByChoices" :key="emp.id" :value="emp.name">
                                     {{ emp.name }}
                                 </option>
                             </select>
@@ -234,6 +235,15 @@
                                 <div class="col-md-12">
                                     <div class="form-group mb-3">
                                         <label for="file">{{ $t('Attachment:') }}</label>
+                                        <div v-if="isEdit && currentFileUrl" class="mb-2">
+                                            <a :href="currentFileUrl" target="_blank" rel="noopener">
+                                                <i class="fa-solid fa-paperclip me-1"></i>{{ $t('Current attachment') }}
+                                            </a>
+                                            <label class="form-check-label ms-3 small">
+                                                <input type="checkbox" class="form-check-input me-1" v-model="form.remove_file" />
+                                                {{ $t('Remove current attachment') }}
+                                            </label>
+                                        </div>
                                         <input type="file" id="file" class="form-control"
                                             accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
                                             @change="onFileChange" />
@@ -335,7 +345,7 @@
                         <div class="col-md-12 d-flex gap-2">
                             <v-btn type="submit" class="text-none text-white" color="blue-darken-4" rounded="0"
                                 variant="flat" :disabled="isSubmitting" :loading="isSubmitting">
-                                {{ $t('Submit') }}
+                                {{ isEdit ? $t('Update') : $t('Submit') }}
                             </v-btn>
                             <v-btn type="button" class="text-none" color="blue-darken-4" rounded="0"
                                 variant="outlined" :disabled="isSubmitting" @click="handleGenerateChallan">
@@ -355,7 +365,7 @@
 
 <script setup>
 import axios from 'axios';
-import { watch,computed, onMounted, reactive, ref } from 'vue';
+import { watch,computed, nextTick, onMounted, reactive, ref } from 'vue';
  
 import { useFetch } from '@/composables/useFetch';
 import { setToast } from '@/helpers/toast';
@@ -364,6 +374,12 @@ import { useSettingStore } from '@/stores/settings';
 import { t } from '@/i18n';
 
 const emit = defineEmits(['saved', 'cancel']);
+const props = defineProps({
+    quotationId: { type: [Number, String], default: null },
+});
+const isEdit = computed(() => props.quotationId !== null && props.quotationId !== '');
+const currentFileUrl = ref('');
+const loadingQuotation = ref(false);
 const settings = useSettingStore();
 const discountPercent = ref(0);
 const vatPercent = ref(10);
@@ -412,7 +428,16 @@ const form = reactive({
     vat_amount: 0,
     notes: '',
     term_ids: [],
+    remove_file: 0,
     items: [emptyItem()],
+});
+
+// Keep a saved signature name selectable even when it is not one of the presets.
+const signatureByChoices = computed(() => {
+    const name = form.signature_by;
+    if (!name || signatureByOptions.some((option) => option.name === name)) return signatureByOptions;
+
+    return [{ id: 'current', name }, ...signatureByOptions];
 });
 
 const file = ref(null);
@@ -522,6 +547,8 @@ const totals = computed(() => {
 
 // Discount percentage → Discount amount
 watch(discountPercent, (value) => {
+    if (loadingQuotation.value) return;
+
     const percent = Number(value) || 0;
 
     form.discount_amount = Number(
@@ -531,6 +558,8 @@ watch(discountPercent, (value) => {
 
 // VAT percentage → VAT amount
 watch(vatPercent, (value) => {
+    if (loadingQuotation.value) return;
+
     const percent = Number(value) || 0;
 
     form.vat_amount = Number(
@@ -543,6 +572,8 @@ watch(vatPercent, (value) => {
 watch(
     () => form.discount_amount,
     () => {
+        if (loadingQuotation.value) return;
+
         const subtotal = totals.value.subtotalAfterDiscount;
 
         form.vat_amount = Number(
@@ -557,6 +588,12 @@ watch(
 
 const buildFormData = () => {
     const fd = new FormData();
+
+    if (isEdit.value) {
+        // Laravel method spoofing: PHP does not parse multipart bodies on PUT.
+        fd.append('_method', 'PUT');
+        fd.append('remove_file', form.remove_file ? 1 : 0);
+    }
 
     fd.append('customer_id', form.customer_id);
     fd.append('concern_company_id', form.quotation_for);       // 👈 quotation for
@@ -608,7 +645,9 @@ const handleSubmit = async () => {
     isSubmitting.value = true;
 
     try {
-        const { data } = await axios.post('/api/quotations', buildFormData());
+        const { data } = isEdit.value
+            ? await axios.post(`/api/quotations/${props.quotationId}`, buildFormData())
+            : await axios.post('/api/quotations', buildFormData());
 
         setToast('success', data.message);
         emit('saved');
@@ -714,12 +753,63 @@ const generateQuotationNumber = () => {
     return `${companyPart}-${customerPart}-${yy}${mm}-${random}`;
 };
 
+const loadQuotation = async () => {
+    loadingQuotation.value = true;
+
+    try {
+        const { data } = await axios.get(`/api/quotations/${props.quotationId}`);
+        if (!data.success) return;
+
+        const quotation = data.data;
+
+        autoGenerateQuotationNumber.value = false;
+        form.customer_id = quotation.customer_id != null ? Number(quotation.customer_id) : '';
+        form.quotation_for = quotation.concern_company_id != null ? Number(quotation.concern_company_id) : '';
+        form.signature_by = quotation.signature_by ?? '';
+        form.invoice_number = quotation.invoice_number;
+        form.issue_date = quotation.issue_date;
+        form.description = quotation.description ?? '';
+        form.notes = quotation.notes ?? '';
+        form.term_ids = (quotation.terms ?? []).map((term) => Number(term.id));
+        form.items = (quotation.items ?? []).map((item) => ({
+            product_id: '',
+            item_name: item.item_name ?? '',
+            description: item.description ?? '',
+            qty: Number(item.qty),
+            unit_id: item.unit_id != null && item.unit_id !== '' ? Number(item.unit_id) : '',
+            unit_price: Number(item.unit_price),
+            discount: Number(item.discount ?? 0),
+            vat: Number(item.vat ?? 0),
+        }));
+        if (!form.items.length) form.items = [emptyItem()];
+        currentFileUrl.value = quotation.file_url ?? '';
+
+        const totalAmount = form.items.reduce((sum, item) => sum + lineTotal(item), 0);
+        const discount = Number(quotation.discount_amount) || 0;
+        const vat = Number(quotation.vat_amount) || 0;
+        const subtotal = totalAmount - discount;
+
+        discountPercent.value = totalAmount > 0 ? Number(((discount / totalAmount) * 100).toFixed(2)) : 0;
+        vatPercent.value = subtotal > 0 ? Number(((vat / subtotal) * 100).toFixed(2)) : 0;
+        form.discount_amount = discount;
+        form.vat_amount = vat;
+
+        await nextTick();
+    } catch (error) {
+        setToast('error', error.response?.data?.message || t('Failed to load the quotation.'));
+    } finally {
+        loadingQuotation.value = false;
+    }
+};
+
 onMounted(() => {
     loadCustomers();
     loadProducts();
     loadUnits();
     loadTerms();
     loadConcernCompanies();
+
+    if (isEdit.value) loadQuotation();
 });
 
 

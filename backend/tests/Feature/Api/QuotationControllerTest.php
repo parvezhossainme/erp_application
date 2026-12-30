@@ -4,6 +4,7 @@ use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\InventoryUnit;
 use App\Models\Quotation;
+use App\Models\QuotationTerm;
 use App\Models\User;
 
 function makeQuotation(Customer $customer, array $overrides = []): Quotation
@@ -65,9 +66,15 @@ describe('quotations', function () {
             ->assertJsonPath('data.items.0.item_name', 'Water tank')
             ->assertJsonPath('data.items.0.unit_short_name', 'pcs');
 
+        $secondCompany = ConcernCompany::create(['name' => 'Acme Division Two']);
+        $term = QuotationTerm::create(['text' => 'Payment in 30 days', 'sort_order' => 1, 'is_active' => true]);
+
         $this->actingAs($actor, 'sanctum')
             ->putJson("/api/quotations/{$quotationId}", [
+                'concern_company_id' => $secondCompany->id,
+                'signature_by' => 'MD. Ehsanul Haque Dewan',
                 'description' => 'Updated tank supply',
+                'term_ids' => [$term->id],
                 'items' => [[
                     'item_name' => 'Water tank',
                     'unit_id' => $unit->id,
@@ -76,7 +83,11 @@ describe('quotations', function () {
                 ]],
             ])
             ->assertOk()
+            ->assertJsonPath('data.concern_company_id', $secondCompany->id)
+            ->assertJsonPath('data.concern_company_name', 'Acme Division Two')
+            ->assertJsonPath('data.signature_by', 'MD. Ehsanul Haque Dewan')
             ->assertJsonPath('data.description', 'Updated tank supply')
+            ->assertJsonPath('data.terms.0.id', $term->id)
             ->assertJsonPath('data.items.0.qty', 3)
             ->assertJsonPath('data.net_total', 295);
 
