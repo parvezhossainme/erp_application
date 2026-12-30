@@ -38,7 +38,7 @@
                             <th style="width: 90px;">{{ $t('Code') }}</th>
                             <th>{{ $t('Email') }}</th>
                             <th>{{ $t('Phone') }}</th>
-                            <th>{{ $t('Signature By') }}</th>
+                            <th style="width: 220px; min-width: 220px;">{{ $t('Signature By') }}</th>
                             <th style="width: 100px;" class="text-center">{{ $t('Status') }}</th>
                             <th style="width: 130px;" class="text-center">{{ $t('Action') }}</th>
                         </tr>
