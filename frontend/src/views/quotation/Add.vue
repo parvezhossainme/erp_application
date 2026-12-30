@@ -112,7 +112,7 @@
                         <table class="table table-bordered align-middle">
                             <thead>
                                 <tr>
-                                    <th>{{ $t('Product Name') }}</th>
+                                    <th style="width: 240px;">{{ $t('Product Name') }}</th>
                                     <th style="width: 100px;">{{ $t('Qty') }}</th>
                                     <th style="width: 180px;">{{ $t('Unit') }}</th>
                                     <th style="width: 150px;">{{ $t('Unit Price') }}</th>
@@ -126,7 +126,6 @@
                                         <td>
                                             <select class="form-select" v-model="item.product_id"
                                                 @change="onProductChange(item)">
-                                                <option :value="SELECT_PRODUCT" disabled>{{ $t('Select Product') }}</option>
                                                 <option value="">{{ $t('Custom Item') }}</option>
                                                 <option v-for="product in products" :key="product.id" :value="product.id">
                                                     {{ product.code }} - {{ product.name }}
@@ -399,10 +398,8 @@ const DEFAULT_SIGNATURE_NAMES = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
 
 
 
-const SELECT_PRODUCT = '__select_product__';
-
 const emptyItem = () => ({
-    product_id: SELECT_PRODUCT,
+    product_id: '',
     item_name: '',
     description: '',
     qty: 1,
@@ -642,11 +639,6 @@ const handleSubmit = async () => {
     if (isSubmitting.value) return;
 
     errors.value = {};
-
-    if (form.items.some((item) => item.product_id === SELECT_PRODUCT)) {
-        errors.value = { items: t('Please select a product for every item.') };
-        return;
-    }
 
     if (totals.value.discountAmount > totals.value.totalAmount) {
         errors.value = { discount_amount: t('The discount cannot be greater than the total amount.') };

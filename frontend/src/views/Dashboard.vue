@@ -1,38 +1,41 @@
 <template lang="html">
     <v-card class="dashboard-wrapper">
         <div class="card-header">
-            <h4>{{ $t('common.adminDashboard') }}</h4>
-            <p>{{ $t('Welcome, {name}!', { name: auth.user.name ?? $t('Boss') }) }}</p>
+            <h4 class="dashboard-title">{{ $t('common.adminDashboard') }}</h4>
+            <p class="dashboard-welcome">{{ $t('Welcome, {name}!', { name: auth.user.name ?? $t('Boss') }) }}</p>
         </div>
 
         <div class="card-body">
             <template v-if="can(['account-reports.view'])">
-                <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
-                    <h6 class="text-muted mb-0">{{ $t('Accounting Overview') }}</h6>
-                    <form class="d-flex flex-wrap align-items-end gap-2" @submit.prevent="loadSummary">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                    <div>
+                        <h6 class="overview-title mb-1">{{ $t('Accounting Overview') }}</h6>
+                        <small class="dashboard-note d-block">
+                            {{ $t('The date range applies to sales and purchases; balances are current.') }}
+                        </small>
+                    </div>
+                    <form class="dashboard-toolbar d-flex flex-wrap align-items-end gap-2" @submit.prevent="loadSummary">
                         <div>
                             <label class="form-label mb-0 small">{{ $t('From Date') }}</label>
-                            <input type="date" class="form-control form-control-sm" v-model="filters.from_date">
+                            <input type="date" class="form-control form-control-sm dashboard-input" v-model="filters.from_date">
                         </div>
                         <div>
                             <label class="form-label mb-0 small">{{ $t('To Date') }}</label>
-                            <input type="date" class="form-control form-control-sm" v-model="filters.to_date">
+                            <input type="date" class="form-control form-control-sm dashboard-input" v-model="filters.to_date">
                         </div>
-                        <v-btn type="submit" size="small" color="blue-darken-4" class="text-none" :loading="loading">
-                            {{ $t('Filter') }}
+                        <v-btn type="submit" size="small" color="blue-darken-4" class="text-none" rounded="lg" :loading="loading">
+                            <i class="fa-solid fa-filter me-1"></i>{{ $t('Filter') }}
                         </v-btn>
                     </form>
                 </div>
-                <small class="text-muted d-block mb-3">
-                    {{ $t('The date range applies to sales and purchases; balances are current.') }}
-                </small>
 
-                <v-progress-linear v-if="loading && !summary" indeterminate color="primary"></v-progress-linear>
+                <v-progress-linear v-if="loading && !summary" indeterminate color="primary" rounded></v-progress-linear>
 
                 <template v-if="summary">
                     <div class="row g-3">
-                        <div class="col-sm-6 col-lg" v-for="card in cards" :key="card.label">
-                            <v-card class="stat-card dashboard-clickable" role="button" tabindex="0"
+                        <div class="col-sm-6 col-lg" v-for="(card, index) in cards" :key="card.label">
+                            <v-card class="stat-card summary-card dashboard-clickable" role="button" tabindex="0"
+                                :style="{ animationDelay: `${index * 45}ms` }"
                                 :aria-label="$t('View details for {name}', { name: $t(card.label) })"
                                 @click="openDetails(card)"
                                 @keydown.enter.prevent="openDetails(card)"
@@ -47,12 +50,12 @@
                     </div>
 
                     <section class="mt-4">
-                        <h6 class="text-muted mb-3">{{ $t('Activity Summary') }}</h6>
-                        <div v-for="period in activityPeriods" :key="period.key" class="mb-4">
-                            <h6 class="mb-2">{{ $t(period.label) }}</h6>
+                        <h6 class="overview-title mb-3">{{ $t('Activity Summary') }}</h6>
+                        <div v-for="period in activityPeriods" :key="period.key" class="activity-panel mb-4">
+                            <h6 class="activity-period-title">{{ $t(period.label) }}</h6>
                             <div class="row g-3">
                                 <div class="col-sm-6 col-lg-4" v-for="metric in period.metrics" :key="metric.label">
-                                    <v-card class="stat-card dashboard-clickable" role="button" tabindex="0"
+                                    <v-card class="stat-card activity-card dashboard-clickable" role="button" tabindex="0"
                                         :aria-label="$t('View details for {name}', { name: $t(metric.label) })"
                                         @click="openDetails({ ...metric, periodLabel: period.label, periodKey: period.key })"
                                         @keydown.enter.prevent="openDetails({ ...metric, periodLabel: period.label, periodKey: period.key })"
@@ -71,15 +74,17 @@
                         </div>
                     </section>
 
-                    <v-card class="mt-3" style="padding: 15px;" v-if="summary.accounts.length > 1">
-                        <h6 class="mb-3">{{ $t('Account Balances') }}</h6>
-                        <div v-for="account in summary.accounts" :key="account.id"
-                            class="d-flex justify-content-between border-bottom py-2">
-                            <span :style="{ paddingLeft: `${(Number(account.depth) || 0) * 20}px` }">
+                    <v-card class="accounts-card" v-if="summary.accounts.length > 1">
+                        <div class="accounts-card-head">
+                            <h6 class="mb-0">{{ $t('Account Balances') }}</h6>
+                            <span class="accounts-count">{{ summary.accounts.length }}</span>
+                        </div>
+                        <div v-for="account in summary.accounts" :key="account.id" class="account-row">
+                            <span class="account-name" :style="{ paddingLeft: `${(Number(account.depth) || 0) * 20}px` }">
                                 <template v-if="Number(account.depth) > 0">↳ </template>{{ account.name }}
                                 <small class="text-muted" v-if="account.account_number">({{ account.account_number }})</small>
                             </span>
-                            <strong>{{ money(account.balance) }}</strong>
+                            <strong class="account-balance">{{ money(account.balance) }}</strong>
                         </div>
                     </v-card>
                 </template>
@@ -91,17 +96,17 @@
         </div>
 
         <v-dialog v-model="detailsOpen" max-width="1200">
-            <v-card>
-                <v-card-title class="d-flex justify-content-between align-items-center">
+            <v-card class="dashboard-dialog">
+                <v-card-title class="d-flex justify-content-between align-items-center dialog-title">
                     <span>{{ detailsTitle }}</span>
-                    <v-btn variant="text" class="text-none" @click="detailsOpen = false">{{ $t('Close') }}</v-btn>
+                    <v-btn variant="text" class="text-none" rounded="lg" @click="detailsOpen = false">{{ $t('Close') }}</v-btn>
                 </v-card-title>
                 <v-card-text>
                     <div v-if="detailsCard && ['sales', 'purchase'].includes(detailsCard.id)" class="text-muted small mb-3">
                         {{ detailsDateRange }}
                     </div>
-                    <v-progress-linear v-if="detailsLoading" indeterminate color="primary" class="mb-3"></v-progress-linear>
-                    <div v-else-if="detailsData && detailsRows.length" class="table-responsive">
+                    <v-progress-linear v-if="detailsLoading" indeterminate color="primary" rounded class="mb-3"></v-progress-linear>
+                    <div v-else-if="detailsData && detailsRows.length" class="table-responsive details-table-wrap">
                         <v-table density="compact">
                             <thead>
                                 <tr>
@@ -131,7 +136,7 @@
                     <div v-else-if="detailsData" class="text-center text-muted py-5">{{ $t('No records found.') }}</div>
                 </v-card-text>
                 <v-card-actions class="justify-content-end">
-                    <v-btn color="primary" class="text-none" :disabled="!detailsRows.length" @click="printDetails">
+                    <v-btn color="primary" class="text-none" rounded="lg" :disabled="!detailsRows.length" @click="printDetails">
                         {{ $t('Print / Save as PDF') }}
                     </v-btn>
                 </v-card-actions>
@@ -393,71 +398,289 @@ onMounted(() => {
 .dashboard-wrapper {
     margin: 15px 10px 10px;
     padding: 0 !important;
+    border-radius: 12px !important;
+    overflow: hidden;
 }
 
 .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 10px 15px;
-    border-bottom: 1px solid #ddd;
-    margin-bottom: 15px;
+    padding: 20px 24px;
+    margin-bottom: 0;
+    border-bottom: 1px solid #eef2f7;
+    background: linear-gradient(135deg, #f8fafc 0%, #ffffff 70%);
 }
 
-.card-header p {
-    font-size: 18px;
-    color: red;
+.dashboard-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.1px;
+}
+
+.dashboard-welcome {
+    margin: 0;
+    font-size: 14px;
+    color: #dc2626;
     font-weight: 600;
-}
-
-.card-header-custom {
-    background: #fff;
-    border-radius: 4px 4px 0 0;
+    text-align: right;
 }
 
 .card-body {
-    padding: 10px 15px;
+    padding: 18px 24px 24px;
+}
+
+.overview-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.dashboard-toolbar {
+    background: #f8fafc;
+    border: 1px solid #e8edf5;
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.dashboard-input {
+    border-radius: 8px;
+    border-color: #dbe3ee;
+    height: 34px;
+    font-size: 13px;
+}
+
+.dashboard-input:focus {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.dashboard-note {
+    color: #6b7280;
+    font-size: 12.5px;
+}
+
+.dashboard-wrapper .v-btn {
+    border-radius: 8px !important;
+    letter-spacing: 0;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dashboard-wrapper .v-btn:hover {
+    transform: translateY(-1px);
 }
 
 .stat-card {
     display: flex;
     align-items: center;
     gap: 15px;
-    padding: 18px;
+    padding: 18px 20px !important;
     height: 100%;
+    border-radius: 12px !important;
+    background: #fff;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .stat-icon {
     width: 48px;
     height: 48px;
-    border-radius: 8px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
     font-size: 20px;
     flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+    background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
 }
 
 .stat-label {
-    font-size: 13px;
-    color: #6c757d;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #6b7280;
+    letter-spacing: 0.2px;
+    margin-bottom: 2px;
 }
 
 .stat-value {
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
+    color: #111827;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.summary-card {
+    animation: dashboard-fade-up 0.35s ease backwards;
+}
+
+@keyframes dashboard-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.activity-panel {
+    background: #f8fafc;
+    border: 1px solid #edf1f7;
+    border-radius: 12px;
+    padding: 14px 16px 16px;
+}
+
+.activity-period-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.activity-period-title::before {
+    content: "";
+    width: 4px;
+    height: 14px;
+    border-radius: 4px;
+    background: #2563eb;
+}
+
+.activity-card {
+    padding: 14px 16px !important;
+    box-shadow: 0 1px 6px rgba(15, 23, 42, 0.04);
+}
+
+.activity-card .stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    font-size: 18px;
+}
+
+.activity-card .stat-value {
+    font-size: 19px;
+}
+
+.accounts-card {
+    margin-top: 16px;
+    padding: 18px 20px !important;
+    border-radius: 12px !important;
+}
+
+.accounts-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.accounts-card-head h6 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.accounts-count {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.account-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    font-size: 14px;
+    transition: background 0.18s ease;
+}
+
+.account-row:last-child {
+    border-bottom: 0;
+}
+
+.account-row:hover {
+    background: #f5f8ff;
+}
+
+.account-name {
+    min-width: 0;
+}
+
+.account-balance {
+    color: #111827;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-dialog {
+    border-radius: 12px !important;
+    overflow: hidden;
+}
+
+.dialog-title {
+    padding: 18px 22px;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.details-table-wrap {
+    border: 1px solid #e9eef5;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.details-table-wrap :deep(thead th) {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.details-table-wrap :deep(tbody tr:hover) {
+    background: #f5f8ff;
+}
+
+.details-table-wrap :deep(tfoot th) {
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
 }
 
 .dashboard-clickable {
     cursor: pointer;
-    transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .dashboard-clickable:hover,
 .dashboard-clickable:focus-visible {
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
     transform: translateY(-2px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
     outline: none;
+}
+
+.dashboard-clickable:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, 0.45);
+    outline-offset: 2px;
 }
 </style>

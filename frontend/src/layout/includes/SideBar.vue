@@ -1,6 +1,7 @@
 <template>
     <!-- Menu Bar -->
-    <v-navigation-drawer v-model="drawer" class="navigation__drawer">
+    <v-navigation-drawer v-model="drawer" class="navigation__drawer"
+        @mouseover="prefetchRoute" @focusin="prefetchRoute">
         <div class="sidebar__header">
             <img :src="settings.company?.logo_url || logoPlaceholder" :data-placeholder="logoPlaceholder"
                 alt="Company Logo" />
@@ -758,6 +759,23 @@ watch(
 const toggleDrawer = () => {
     drawer.value = !drawer.value;
 };
+
+// Download the lazy route chunk as soon as a menu link is hovered/focused so
+// clicking it does not wait for the network.
+const prefetchedPaths = new Set()
+const prefetchRoute = (event) => {
+    const anchor = event.target?.closest?.('a[href]')
+    if (!anchor || anchor.target === '_blank' || anchor.origin !== window.location.origin) return
+
+    const path = anchor.pathname
+    if (prefetchedPaths.has(path)) return
+    prefetchedPaths.add(path)
+
+    router.resolve(path).matched.forEach((record) => {
+        const loader = record.components?.default
+        if (typeof loader === 'function') loader().catch(() => {})
+    })
+}
 
 </script>
 
