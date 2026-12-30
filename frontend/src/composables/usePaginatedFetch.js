@@ -90,7 +90,7 @@ export function usePaginatedFetch(url, initialFilters = {}, options = {}) {
 
     // pagination helpers
     const changePage = (page) => {
-        pagination.page = page
+        pagination.page = Number(page) || 1
     }
 
     const changePerPage = (perPage) => {

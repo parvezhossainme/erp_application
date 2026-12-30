@@ -67,7 +67,7 @@
 
                         <tr v-for="(item, index) in records" v-else :key="item.id">
                             <td class="text-center">
-                                {{ (pagination.current_page - 1) * pagination.per_page + index + 1 }}
+                                {{ rowNumber(index, pagination) }}
                             </td>
                             <td>{{ item.employee?.employee_code || item.employee_auto_id || '-' }}</td>
                             <td>{{ item.employee?.name || 'N/A' }}</td>
@@ -175,6 +175,7 @@
 
 <script>
 import axios from 'axios';
+import { rowNumber } from '@/helpers/pagination';
 import Swal from 'sweetalert2';
 import { toast } from 'vue3-toastify';
 import { t } from '@/i18n';

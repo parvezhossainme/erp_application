@@ -56,7 +56,7 @@
                                 <td colspan="12" class="text-center py-4">{{ $t('No records found.') }}</td>
                             </tr>
                             <tr v-else v-for="(item, index) in items" :key="item.id">
-                                <td>{{ (pagination.page - 1) * pagination.perPage + index + 1 }}</td>
+                                <td>{{ rowNumber(index, pagination) }}</td>
                                 <td>{{ item.transaction_date }}</td>
                                 <td class="text-center">
                                     <span :class="item.type === 'income' ? 'badge bg-success' : 'badge bg-danger'">
@@ -130,6 +130,7 @@
 </template>
 <script setup>
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
+import { rowNumber } from '@/helpers/pagination';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { toast } from 'vue3-toastify';

@@ -62,7 +62,7 @@
                                 <td colspan="13" class="text-center py-4">{{ $t('No data available in table') }}</td>
                             </tr>
                             <tr v-else v-for="(item, index) in items" :key="item.id">
-                                <td>{{ (pagination.page - 1) * pagination.perPage + index + 1 }}</td>
+                                <td>{{ rowNumber(index, pagination) }}</td>
                                 <td>{{ item.payment_date }}</td>
                                 <td>{{ item.supplier_name }}</td>
                                 <td>{{ item.invoice_no || $t('N/A') }}</td>
@@ -126,6 +126,7 @@
 </template>
 <script setup>
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
+import { rowNumber } from '@/helpers/pagination';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { toast } from 'vue3-toastify';

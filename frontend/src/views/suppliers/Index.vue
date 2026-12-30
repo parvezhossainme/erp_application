@@ -74,7 +74,7 @@
 
                             <!-- Data Rows -->
                             <tr v-else v-for="(item, index) in items" :key="item.id">
-                                <td>{{ (pagination.page - 1) * pagination.perPage + index + 1 }}</td>
+                                <td>{{ rowNumber(index, pagination) }}</td>
                                 <td>{{ item.name }}</td>
                                 <td>{{ item.email }}</td>
                                 <td>{{ item.phone }}</td>
@@ -146,6 +146,7 @@
 </template>
 <script setup>
 import { formatDateTime } from '@/helpers/formatDateTime';
+import { rowNumber } from '@/helpers/pagination';
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
 import axios from 'axios';
 import Swal from 'sweetalert2';

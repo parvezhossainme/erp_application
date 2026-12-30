@@ -64,7 +64,7 @@
                             </tr>
                             <tr v-else v-for="(row, index) in stock.items" :key="row.id"
                                 :class="{ 'table-danger': qty(row.available_quantity) <= qty(row.minimum_stock) && qty(row.minimum_stock) > 0 }">
-                                <td>{{ (stock.pagination.page - 1) * stock.pagination.perPage + index + 1 }}</td>
+                                <td>{{ rowNumber(index, stock.pagination) }}</td>
                                 <td>{{ row.warehouse_name }}</td>
                                 <td>{{ row.item_code }} - {{ row.item_name }}</td>
                                 <td class="text-right">{{ qty(row.quantity) }}</td>
@@ -169,6 +169,7 @@
 </template>
 <script setup>
 import BasePagination from '@/components/common/BasePagination.vue';
+import { rowNumber } from '@/helpers/pagination';
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import SearchSelect from '@/components/common/SearchSelect.vue';
 import { usePaginatedFetch } from '@/composables/usePaginatedFetch';

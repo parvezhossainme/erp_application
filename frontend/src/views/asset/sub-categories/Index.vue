@@ -78,7 +78,7 @@
                             </tr>
 
                             <tr v-else v-for="(item, index) in items" :key="item.iscatg_id">
-                                <td>{{ (pagination.page - 1) * pagination.perPage + index + 1 }}</td>
+                                <td>{{ rowNumber(index, pagination) }}</td>
                                 <td>{{ item.iscatg_code }}</td>
                                 <td>{{ item.iscatg_name }}</td>
                                 <td>{{ item.icatg_name }}</td>
@@ -179,6 +179,7 @@
 </template>
 <script setup>
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
+import { rowNumber } from '@/helpers/pagination';
 import axios from 'axios';
 import { toast } from 'vue3-toastify';
 import BasePagination from '@/components/common/BasePagination.vue';

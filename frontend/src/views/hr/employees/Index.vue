@@ -64,7 +64,7 @@
                             <td colspan="10" class="text-center py-4">{{ $t('No employees found.') }}</td>
                         </tr>
                         <tr v-else v-for="(item, index) in items" :key="item.id">
-                            <td>{{ (pagination.page - 1) * pagination.perPage + index + 1 }}</td>
+                            <td>{{ rowNumber(index, pagination) }}</td>
                             <td>{{ item.employee_code }}</td>
                             <td>
                                 <router-link :to="{ name: 'admin_hr_employee_show', params: { id: item.id } }">
@@ -123,6 +123,7 @@
 
 <script setup>
 import { formatDateTime } from '@/helpers/formatDateTime';
+import { rowNumber } from '@/helpers/pagination';
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
 import axios from 'axios';
 import Swal from 'sweetalert2';

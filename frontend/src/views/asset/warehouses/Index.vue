@@ -70,7 +70,7 @@
                                 <td colspan="9" class="text-center py-4">{{ $t('No records found.') }}</td>
                             </tr>
                             <tr v-else v-for="(warehouse, index) in items" :key="warehouse.id">
-                                <td>{{ (pagination.page - 1) * pagination.perPage + index + 1 }}</td>
+                                <td>{{ rowNumber(index, pagination) }}</td>
                                 <td>{{ warehouse.warehouse_code }}</td>
                                 <td>{{ warehouse.name }}</td>
                                 <td>{{ $t(warehouse.warehouse_type_name) }}</td>
@@ -222,6 +222,7 @@
 </template>
 <script setup>
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
+import { rowNumber } from '@/helpers/pagination';
 import axios from 'axios';
 import { toast } from 'vue3-toastify';
 import BasePagination from '@/components/common/BasePagination.vue';

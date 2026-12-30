@@ -54,7 +54,7 @@ import { computed } from 'vue';
 
 const props = defineProps({
     currentPage: { type: Number, required: true },
-    perPage: { type: Number, required: true },
+    perPage: { type: [Number, String], required: true },
     total: { type: Number, required: true },
     lastPage: { type: Number, required: true },
     maxVisible: { type: Number, default: 5 },
@@ -68,14 +68,16 @@ const from = computed(() => {
     if (props.perPage === 'All') {
         return props.total === 0 ? 0 : 1;
     }
-    return props.total === 0 ? 0 : (props.currentPage - 1) * props.perPage + 1;
+    const perPage = Number(props.perPage) || 0;
+    return props.total === 0 ? 0 : (props.currentPage - 1) * perPage + 1;
 })
 
 const to = computed(() => {
     if (props.perPage === 'All') {
         return props.total;
     }
-    return Math.min(props.currentPage * props.perPage, props.total);
+    const perPage = Number(props.perPage) || 0;
+    return Math.min(props.currentPage * perPage, props.total);
 })
 
 const pages = computed(() => {
