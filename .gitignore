@@ -57,3 +57,5 @@ playwright-report/
 
 # Local run script state (logs, pids)
 .run/
+CLAUDE.md
+docs/*

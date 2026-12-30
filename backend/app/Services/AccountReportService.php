@@ -1294,6 +1294,7 @@ class AccountReportService
 
         $completed = $workOrders->where('status', 'Completed');
         $billNotSubmitted = $completed->filter(fn (array $row) => $row['sales_count'] === 0)->values();
+        $dueRows = $completed->filter(fn (array $row) => $row['due_amount'] > 0)->values();
 
         $sales = $this->salesDashboardInvoices($fromDate, $toDate);
 
@@ -1314,6 +1315,11 @@ class AccountReportService
                 'amount' => round($billNotSubmitted->sum('total_amount'), 2),
             ],
             'bill_not_submitted_rows' => $billNotSubmitted->all(),
+            'outstanding_due' => [
+                'count' => $dueRows->count(),
+                'amount' => round($dueRows->sum('due_amount'), 2),
+            ],
+            'due_rows' => $dueRows->all(),
             'sales_summary' => [
                 'invoice_count' => $sales->count(),
                 'total_sales' => $totalSales,
@@ -1335,14 +1341,14 @@ class AccountReportService
      * The rows behind one Sales Dashboard value, under the same filters, so
      * their totals add up to the value clicked: work orders (all, narrowed by
      * the status filter or a status tile's status; completed; completed with
-     * no bill submitted yet) or sales invoices (all; with a payment; still
-     * outstanding; the largest).
+     * no bill submitted yet; completed with an outstanding due) or sales
+     * invoices (all; with a payment; still outstanding; the largest).
      *
      * @return array{rows: array<int, array<string, mixed>>, totals: array<string, float>}
      */
     public function salesDashboardDetails(string $card, ?string $status, ?string $fromDate, ?string $toDate): array
     {
-        if (in_array($card, ['work_orders', 'completed', 'bill_not_submitted'], true)) {
+        if (in_array($card, ['work_orders', 'completed', 'bill_not_submitted', 'outstanding_due'], true)) {
             $workOrders = $this->salesDashboardWorkOrders($fromDate, $toDate);
             $completed = $workOrders->where('status', 'Completed');
 
@@ -1350,6 +1356,7 @@ class AccountReportService
                 'work_orders' => $status ? $workOrders->where('status', $status) : $workOrders,
                 'completed' => $completed,
                 'bill_not_submitted' => $completed->filter(fn (array $row) => $row['sales_count'] === 0),
+                'outstanding_due' => $completed->filter(fn (array $row) => $row['due_amount'] > 0),
             };
 
             return $this->dashboardDetailRows($rows->values(), ['total_amount', 'paid_amount', 'due_amount']);
