@@ -55,6 +55,10 @@ class ChartOfAccount extends Model
     protected function siblingLevel(): Attribute
     {
         return Attribute::get(function () {
+            if (array_key_exists('sibling_level', $this->attributes) && $this->attributes['sibling_level'] !== null) {
+                return (int) $this->attributes['sibling_level'];
+            }
+
             $level = 0;
             $parentId = $this->parent_id;
             $seen = [];

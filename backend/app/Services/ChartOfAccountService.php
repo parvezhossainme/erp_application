@@ -31,10 +31,43 @@ class ChartOfAccountService
         ?bool $closed = null,
         ?bool $approved = null,
     ): LengthAwarePaginator {
-        return $this->filtered($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved)
+        $paginator = $this->filtered($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved)
             ->with(['accountType:id,name,normal_balance', 'parent:id,name', 'creator:id,name', 'approver:id,name'])
             ->withLedgerTotals()
             ->paginate($perPage);
+
+        $this->setSiblingLevels($paginator);
+
+        return $paginator;
+    }
+
+    /**
+     * Compute each account's depth below its parents from one parent map
+     * instead of walking the parent chain with a query per row.
+     */
+    private function setSiblingLevels(LengthAwarePaginator $paginator): void
+    {
+        $accounts = $paginator->getCollection();
+
+        if ($accounts->isEmpty()) {
+            return;
+        }
+
+        $parents = ChartOfAccount::withTrashed()->pluck('parent_id', 'id');
+
+        foreach ($accounts as $account) {
+            $level = 0;
+            $parentId = $account->parent_id;
+            $seen = [];
+
+            while ($parentId && ! isset($seen[$parentId])) {
+                $seen[$parentId] = true;
+                $level++;
+                $parentId = $parents->get($parentId);
+            }
+
+            $account->setAttribute('sibling_level', $level);
+        }
     }
 
     /**
@@ -97,7 +130,9 @@ class ChartOfAccountService
 
     public function find(ChartOfAccount $account): ChartOfAccount
     {
-        return $account->load(['accountType:id,name,normal_balance', 'parent:id,name']);
+        return $account->load(['accountType:id,name,normal_balance', 'parent:id,name'])
+            ->loadSum('journalLines', 'debit')
+            ->loadSum('journalLines', 'credit');
     }
 
     /**
