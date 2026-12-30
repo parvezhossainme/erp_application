@@ -307,11 +307,13 @@ class ChartOfAccountSeeder extends Seeder
     }
 
     /**
-     * Create or update an account, matched by its number.
+     * Create an account if it is missing, matched by its number. Existing
+     * accounts are left untouched so manual renames, status changes and
+     * pending edits are not overwritten by re-seeding.
      */
     private function seedAccount(string $number, string $name, int $accountTypeId, ?ChartOfAccount $parent, bool $isTransaction): ChartOfAccount
     {
-        $account = ChartOfAccount::query()->updateOrCreate(
+        $account = ChartOfAccount::query()->firstOrCreate(
             ['account_number' => $number],
             [
                 'name' => $name,
@@ -325,7 +327,7 @@ class ChartOfAccountSeeder extends Seeder
         );
 
         // The predefined chart is approved by the system, so the automatic postings can use it.
-        if (! $account->isApproved()) {
+        if ($account->wasRecentlyCreated && ! $account->isApproved()) {
             $account->forceFill(['approved_at' => now()])->save();
         }
 

@@ -747,6 +747,25 @@ describe('seeder', function () {
             ->and($cash->parent->is_transaction)->toBeFalse();
     });
 
+    it('does not overwrite existing accounts when re-seeded', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+
+        $account = ChartOfAccount::where('account_number', '1110')->firstOrFail();
+        $account->forceFill([
+            'name' => 'Custom Petty Cash',
+            'active_status' => false,
+            'approved_at' => null,
+        ])->save();
+
+        $this->seed(ChartOfAccountSeeder::class);
+
+        $account->refresh();
+
+        expect($account->name)->toBe('Custom Petty Cash')
+            ->and($account->active_status)->toBeFalse()
+            ->and($account->approved_at)->toBeNull();
+    });
+
     it('seeds every account used by automatic postings as an approved transaction account', function () {
         $this->seed(ChartOfAccountSeeder::class);
 
