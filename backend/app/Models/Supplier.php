@@ -28,6 +28,18 @@ class Supplier extends Model
 
     public const TYPES = [self::TYPE_GOODS, self::TYPE_SERVICE];
 
+    public const OPENING_BALANCE_PAYABLE = 'payable';
+
+    public const OPENING_BALANCE_RECEIVABLE = 'receivable';
+
+    public const OPENING_BALANCE_TYPES = [self::OPENING_BALANCE_PAYABLE, self::OPENING_BALANCE_RECEIVABLE];
+
+    /**
+     * The opening balance signed for the supplier balance: negative when the
+     * supplier owes us (receivable), positive when we owe the supplier.
+     */
+    public const SIGNED_OPENING_BALANCE_SQL = "(case when suppliers.opening_balance_type = 'receivable' then -suppliers.opening_balance else suppliers.opening_balance end)";
+
     protected $guarded = [];
 
     /**
@@ -49,7 +61,18 @@ class Supplier extends Model
     protected function currentBalance(): Attribute
     {
         return Attribute::get(fn (mixed $value) => round((float) ($value
-            ?? (float) $this->opening_balance + (float) $this->transactions()->where('status', true)->sum(DB::raw('credit - debit'))), 2));
+            ?? $this->signedOpeningBalance() + (float) $this->transactions()->where('status', true)->sum(DB::raw('credit - debit'))), 2));
+    }
+
+    /**
+     * The opening balance as it moves the supplier balance: negative when
+     * `opening_balance_type` is receivable (the supplier owes us).
+     */
+    public function signedOpeningBalance(): float
+    {
+        $opening = (float) $this->opening_balance;
+
+        return $this->opening_balance_type === self::OPENING_BALANCE_RECEIVABLE ? -$opening : $opening;
     }
 
     public function scopeWithCurrentBalance(Builder $query): Builder
@@ -58,7 +81,7 @@ class Supplier extends Model
             $query->select('suppliers.*');
         }
 
-        return $query->selectRaw('suppliers.opening_balance + '.self::MOVEMENT_SQL.' as current_balance');
+        return $query->selectRaw(self::SIGNED_OPENING_BALANCE_SQL.' + '.self::MOVEMENT_SQL.' as current_balance');
     }
 
     public function transactions(): HasMany

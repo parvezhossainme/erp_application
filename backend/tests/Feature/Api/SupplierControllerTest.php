@@ -226,6 +226,94 @@ describe('service supplier', function () {
     })->with(['accounts payable' => '2110', 'group account' => '5000']);
 });
 
+describe('opening balance direction', function () {
+    it('posts a receivable opening balance against Accounts Receivable and Owner Capital', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $receivable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->first();
+        $capital = ChartOfAccount::where('account_number', '3110')->first();
+        $payable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->first();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/suppliers', [
+                'name' => 'Advance Supplier',
+                'opening_balance' => 800,
+                'opening_balance_type' => 'receivable',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.opening_balance_type', 'receivable')
+            ->assertJsonPath('data.current_balance', -800);
+        approvePending();
+
+        expect($receivable->balance)->toBe(800.0)
+            ->and($capital->balance)->toBe(800.0)
+            ->and($payable->balance)->toBe(0.0);
+    });
+
+    it('credits the chosen account for a receivable opening balance', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $receivable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->first();
+        $expense = ChartOfAccount::where('account_number', '5220')->first();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/suppliers', [
+                'name' => 'Advance Supplier',
+                'opening_balance' => 300,
+                'opening_balance_type' => 'receivable',
+                'opening_balance_account_id' => $expense->id,
+            ])
+            ->assertStatus(201);
+        approvePending();
+
+        expect($receivable->balance)->toBe(300.0)
+            ->and($expense->balance)->toBe(-300.0);
+    });
+
+    it('rejects Accounts Receivable as the chosen account for a receivable opening balance', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $receivable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->first();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/suppliers', [
+                'name' => 'Advance Supplier',
+                'opening_balance' => 500,
+                'opening_balance_type' => 'receivable',
+                'opening_balance_account_id' => $receivable->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['opening_balance_account_id']]);
+    });
+
+    it('rejects an unknown opening balance type', function () {
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/suppliers', [
+                'name' => 'Supplier',
+                'opening_balance' => 100,
+                'opening_balance_type' => 'other',
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['opening_balance_type']]);
+    });
+
+    it('keeps payable as the default opening balance direction', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $payable = ChartOfAccount::where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->first();
+        $capital = ChartOfAccount::where('account_number', '3110')->first();
+
+        $this->actingAs(adminUser(), 'sanctum')
+            ->postJson('/api/suppliers', [
+                'name' => 'Normal Supplier',
+                'opening_balance' => 400,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.opening_balance_type', 'payable')
+            ->assertJsonPath('data.current_balance', 400);
+        approvePending();
+
+        expect($payable->balance)->toBe(400.0)
+            ->and($capital->balance)->toBe(-400.0);
+    });
+});
+
 describe('update', function () {
     it('rejects an email already taken by another supplier', function () {
         $actor = adminUser();

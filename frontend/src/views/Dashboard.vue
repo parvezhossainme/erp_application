@@ -73,20 +73,6 @@
                             </div>
                         </div>
                     </section>
-
-                    <v-card class="accounts-card" v-if="summary.accounts.length > 1">
-                        <div class="accounts-card-head">
-                            <h6 class="mb-0">{{ $t('Account Balances') }}</h6>
-                            <span class="accounts-count">{{ summary.accounts.length }}</span>
-                        </div>
-                        <div v-for="account in summary.accounts" :key="account.id" class="account-row">
-                            <span class="account-name" :style="{ paddingLeft: `${(Number(account.depth) || 0) * 20}px` }">
-                                <template v-if="Number(account.depth) > 0">↳ </template>{{ account.name }}
-                                <small class="text-muted" v-if="account.account_number">({{ account.account_number }})</small>
-                            </span>
-                            <strong class="account-balance">{{ money(account.balance) }}</strong>
-                        </div>
-                    </v-card>
                 </template>
             </template>
 
@@ -571,64 +557,6 @@ onMounted(() => {
 
 .activity-card .stat-value {
     font-size: 19px;
-}
-
-.accounts-card {
-    margin-top: 16px;
-    padding: 18px 20px !important;
-    border-radius: 12px !important;
-}
-
-.accounts-card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-}
-
-.accounts-card-head h6 {
-    font-size: 15px;
-    font-weight: 700;
-    color: #1f2937;
-}
-
-.accounts-count {
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: #eff6ff;
-    color: #1d4ed8;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.account-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border-bottom: 1px solid #f1f5f9;
-    color: #334155;
-    font-size: 14px;
-    transition: background 0.18s ease;
-}
-
-.account-row:last-child {
-    border-bottom: 0;
-}
-
-.account-row:hover {
-    background: #f5f8ff;
-}
-
-.account-name {
-    min-width: 0;
-}
-
-.account-balance {
-    color: #111827;
-    font-variant-numeric: tabular-nums;
 }
 
 .dashboard-dialog {

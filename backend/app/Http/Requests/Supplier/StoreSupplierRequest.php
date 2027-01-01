@@ -47,6 +47,7 @@ class StoreSupplierRequest extends FormRequest
             'contact_person_phone' => ['nullable', 'string', 'max:30'],
             'contact_person_email' => ['nullable', 'email', 'max:255'],
             'opening_balance' => ['nullable', 'numeric', 'min:0', new MonetaryAmount],
+            'opening_balance_type' => ['nullable', Rule::in(Supplier::OPENING_BALANCE_TYPES)],
             'opening_balance_account_id' => [
                 Rule::requiredIf(fn () => $this->input('supplier_type') === Supplier::TYPE_SERVICE && (float) $this->input('opening_balance', 0) > 0),
                 'nullable',
@@ -59,9 +60,11 @@ class StoreSupplierRequest extends FormRequest
     }
 
     /**
-     * The opening balance is credited to Accounts Payable, so the account
-     * debited for it must be another open transaction account. A service
-     * supplier has to name one (typically an expense account).
+     * A payable opening balance is credited to Accounts Payable, so the
+     * account debited for it must be another open transaction account. A
+     * receivable opening balance is debited to Accounts Receivable, so the
+     * account credited for it must be another open transaction account. A
+     * service supplier has to name one (typically an expense account).
      */
     public function withValidator(Validator $validator): void
     {
@@ -70,12 +73,22 @@ class StoreSupplierRequest extends FormRequest
                 return;
             }
 
-            $this->validateEntryAccount($validator, 'opening_balance_account_id', (int) $this->input('opening_balance_account_id'), [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER]);
+            $isReceivable = $this->input('opening_balance_type') === Supplier::OPENING_BALANCE_RECEIVABLE;
+            $controlNumber = $isReceivable
+                ? LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER
+                : LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER;
 
-            $payable = resolve(LedgerPostingService::class)->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+            $this->validateEntryAccount($validator, 'opening_balance_account_id', (int) $this->input('opening_balance_account_id'), [$controlNumber]);
 
-            if ($payable && $payable->id === (int) $this->input('opening_balance_account_id')) {
-                $validator->errors()->add('opening_balance_account_id', __('The opening balance account cannot be Accounts Payable.'));
+            $controlAccount = resolve(LedgerPostingService::class)->predefinedAccount($controlNumber);
+
+            if ($controlAccount && $controlAccount->id === (int) $this->input('opening_balance_account_id')) {
+                $validator->errors()->add(
+                    'opening_balance_account_id',
+                    $isReceivable
+                        ? __('The opening balance account cannot be Accounts Receivable.')
+                        : __('The opening balance account cannot be Accounts Payable.'),
+                );
             }
         });
     }

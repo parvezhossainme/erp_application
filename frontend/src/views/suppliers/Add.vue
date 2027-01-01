@@ -102,14 +102,25 @@
 
                                 <div class="col-md-6" v-if="form.opening_balance > 0">
                                     <div class="form-group mb-3">
+                                        <label for="opening_balance_type">{{ $t('Opening Balance Type:') }}</label>
+                                        <select id="opening_balance_type" class="form-select"
+                                            v-model="form.opening_balance_type">
+                                            <option value="payable">{{ $t('Payable — We owe the supplier') }}</option>
+                                            <option value="receivable">{{ $t('Receivable — Supplier owes us') }}</option>
+                                        </select>
+                                        <div v-if="errors.opening_balance_type" class="error-msg">{{ errors.opening_balance_type }}</div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6" v-if="form.opening_balance > 0">
+                                    <div class="form-group mb-3">
                                         <label for="opening_balance_account_id">
-                                            {{ $t('Opening Balance Debit Account:') }}
+                                            {{ form.opening_balance_type === 'receivable' ? $t('Opening Balance Credit Account:') : $t('Opening Balance Debit Account:') }}
                                             <span v-if="form.supplier_type === 'service'" class="text-danger">*</span>
                                         </label>
                                         <select id="opening_balance_account_id" class="form-select"
                                             v-model="form.opening_balance_account_id"
                                             :required="form.supplier_type === 'service'">
-                                            <option value="">{{ $t('Owner Capital (default)') }}</option>
                                             <optgroup v-for="group in accountGroups" :key="group.type" :label="$t(group.type)">
                                                 <option v-for="account in group.accounts" :key="account.id" :value="account.id">
                                                     {{ account.account_number }} - {{ account.name }}
@@ -117,7 +128,11 @@
                                             </optgroup>
                                         </select>
                                         <div v-if="errors.opening_balance_account_id" class="error-msg">{{ errors.opening_balance_account_id }}</div>
-                                        <small class="text-muted">{{ $t('Credited to Accounts Payable; defaults to Owner Capital, or choose the expense account for a service supplier.') }}</small>
+                                        <small class="text-muted">
+                                            {{ form.opening_balance_type === 'receivable'
+                                                ? $t('Debited to Accounts Receivable; credited to Owner Capital by default, or the selected account.')
+                                                : $t('Credited to Accounts Payable; debited to Owner Capital by default, or the selected account.') }}
+                                        </small>
                                     </div>
                                 </div>
 
@@ -178,12 +193,16 @@ const { form, errors, isSubmitting, submit } = useStoreForm({
     contact_person_phone: '',
     contact_person_email: '',
     opening_balance: 0,
+    opening_balance_type: 'payable',
     opening_balance_account_id: '',
     active_status: true,
 })
 
-// Accounts Payable is always the credit side, so it is not offered as the debit side.
+// The control account of the active side is the automatic other leg, so it is
+// not offered as the counterpart account.
 const ACCOUNTS_PAYABLE_NUMBER = '2110'
+const ACCOUNTS_RECEIVABLE_NUMBER = '1150'
+const OWNER_CAPITAL_NUMBER = '3110'
 
 const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', {
     approved: 1,
@@ -192,9 +211,33 @@ const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accou
     is_closed: 0,
 })
 
-const accountGroups = computed(() => groupAccountsByType(accounts.value.filter((a) => a.account_number !== ACCOUNTS_PAYABLE_NUMBER)))
+const excludedControlAccount = computed(() => (
+    form.opening_balance_type === 'receivable' ? ACCOUNTS_RECEIVABLE_NUMBER : ACCOUNTS_PAYABLE_NUMBER
+))
 
-onMounted(loadAccounts)
+const accountGroups = computed(() => groupAccountsByType(
+    accounts.value.filter((a) => a.account_number !== excludedControlAccount.value),
+))
+
+const ownerCapitalAccountId = computed(() => (
+    accounts.value.find((a) => a.account_number === OWNER_CAPITAL_NUMBER)?.id ?? ''
+))
+
+watch(() => form.opening_balance_type, () => {
+    const selected = accounts.value.find((a) => a.id === form.opening_balance_account_id)
+
+    if (!selected || selected.account_number === excludedControlAccount.value) {
+        form.opening_balance_account_id = ownerCapitalAccountId.value
+    }
+})
+
+onMounted(async () => {
+    await loadAccounts()
+
+    if (!form.opening_balance_account_id) {
+        form.opening_balance_account_id = ownerCapitalAccountId.value
+    }
+})
 
 const handleSubmit = async () => {
     const resp = await submit('/api/suppliers', 'post')

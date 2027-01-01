@@ -195,7 +195,8 @@ const loadSupplier = async () => {
             form.contact_person_phone = supplier.contact_person_phone
             form.contact_person_email = supplier.contact_person_email
             form.active_status = supplier.active_status
-            openingBalance.value = Number(supplier.opening_balance).toFixed(2)
+            const opening = Number(supplier.opening_balance)
+            openingBalance.value = (supplier.opening_balance_type === 'receivable' ? -opening : opening).toFixed(2)
             currentBalance.value = Number(supplier.current_balance).toFixed(2)
         }
     } catch (e) {

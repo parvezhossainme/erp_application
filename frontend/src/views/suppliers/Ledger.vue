@@ -19,7 +19,7 @@
                     </div>
                 </div>
                 <div class="row mt-2">
-                    <div class="col-md-3"><strong>{{ $t('Opening Balance:') }}</strong> {{ Number(supplier.opening_balance ?? 0).toFixed(2) }}</div>
+                    <div class="col-md-3"><strong>{{ $t('Opening Balance:') }}</strong> {{ openingBalance.toFixed(2) }}</div>
                     <div class="col-md-3"><strong>{{ $t('Current Balance:') }}</strong> {{ Number(supplier.current_balance ?? 0).toFixed(2) }}</div>
                 </div>
             </v-card>
@@ -179,6 +179,13 @@ const route = useRoute();
 const { can } = usePermission()
 
 const supplier = ref({})
+
+// A receivable opening balance is money the supplier owes us, so it is shown
+// negative to match the supplier's current balance.
+const openingBalance = computed(() => {
+    const amount = Number(supplier.value.opening_balance ?? 0)
+    return supplier.value.opening_balance_type === 'receivable' ? -amount : amount
+})
 
 const {
     items,

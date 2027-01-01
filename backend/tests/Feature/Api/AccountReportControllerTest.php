@@ -580,6 +580,28 @@ describe('supplier reports', function () {
             ->assertJsonPath('data.total_current_balance', 300);
     });
 
+    it('treats a receivable opening balance as negative in balances and statements', function () {
+        $supplier = Supplier::factory()->create([
+            'name' => 'Advance Supplier',
+            'opening_balance' => 500,
+            'opening_balance_type' => 'receivable',
+        ]);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/supplier-balances')
+            ->assertOk()
+            ->assertJsonPath('data.rows.0.opening_balance', -500)
+            ->assertJsonPath('data.rows.0.current_balance', -500)
+            ->assertJsonPath('data.total_opening_balance', -500)
+            ->assertJsonPath('data.total_current_balance', -500);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson("/api/accounting/reports/supplier-statement?supplier_ids[]={$supplier->id}")
+            ->assertOk()
+            ->assertJsonPath('data.previous_balance', -500)
+            ->assertJsonPath('data.total_due', -500);
+    });
+
     it('validates the supplier ids', function () {
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/supplier-statement?supplier_ids[]=999999')

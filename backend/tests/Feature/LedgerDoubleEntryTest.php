@@ -101,6 +101,41 @@ it('posts supplier opening balance against Owner Capital and reposts it after ed
     assertLedgerAuditClean();
 });
 
+it('posts a receivable supplier opening balance and reverses it on delete', function () {
+    $id = $this->actingAs($this->actor, 'sanctum')
+        ->postJson('/api/suppliers', [
+            'name' => 'Advance Vendor',
+            'opening_balance' => 600,
+            'opening_balance_type' => 'receivable',
+        ])
+        ->assertCreated()
+        ->json('data.id');
+
+    $supplier = Supplier::find($id);
+    $this->actingAs($this->actor, 'sanctum')->postJson("/api/suppliers/{$id}/approve")->assertOk();
+    assertActiveEntryLines($supplier->refresh(), ['1150' => [600, 0], '3110' => [0, 600]]);
+    expect($supplier->current_balance)->toBe(-600.0)
+        ->and(ledgerBalance('1150'))->toBe(600.0)
+        ->and(ledgerBalance('3110'))->toBe(-600.0);
+
+    $this->actingAs($this->actor, 'sanctum')
+        ->putJson("/api/suppliers/{$id}", ['name' => 'Advance Vendor Ltd'])
+        ->assertOk();
+    expect(ledgerBalance('1150'))->toBe(0.0);
+
+    $this->actingAs($this->actor, 'sanctum')->postJson("/api/suppliers/{$id}/approve")->assertOk();
+    assertActiveEntryLines($supplier->refresh(), ['1150' => [600, 0], '3110' => [0, 600]]);
+    expect($supplier->current_balance)->toBe(-600.0)
+        ->and(ledgerBalance('1150'))->toBe(600.0);
+
+    $this->actingAs($this->actor, 'sanctum')->deleteJson("/api/suppliers/{$id}")->assertOk();
+    expect(ledgerBalance('1150'))->toBe(0.0)
+        ->and(ledgerBalance('3110'))->toBe(0.0)
+        ->and(ledgerBalance('1000'))->toBe(0.0);
+    assertTrialBalanceBalanced();
+    assertLedgerAuditClean();
+});
+
 it('debits the expense account chosen for a service supplier opening balance', function () {
     $rent = ChartOfAccount::query()->where('account_number', '5220')->firstOrFail();
 

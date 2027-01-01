@@ -67,7 +67,7 @@ class SupplierService
     }
 
     /**
-     * @param  array{name: string, supplier_type?: ?string, opening_balance_account_id?: ?int, email?: ?string, phone?: ?string, address?: ?string, vat_no?: ?string, payment_term?: ?int, contact_person?: ?string, contact_person_phone?: ?string, contact_person_email?: ?string, opening_balance?: ?float, active_status?: ?bool, branch_office_id?: ?int}  $data
+     * @param  array{name: string, supplier_type?: ?string, opening_balance_type?: ?string, opening_balance_account_id?: ?int, email?: ?string, phone?: ?string, address?: ?string, vat_no?: ?string, payment_term?: ?int, contact_person?: ?string, contact_person_phone?: ?string, contact_person_email?: ?string, opening_balance?: ?float, active_status?: ?bool, branch_office_id?: ?int}  $data
      */
     public function create(array $data): Supplier
     {
@@ -79,6 +79,7 @@ class SupplierService
                 // The running balance starts out equal to the opening balance; it only
                 // moves afterwards through ledger transactions and purchases.
                 'opening_balance' => $openingBalance,
+                'opening_balance_type' => $data['opening_balance_type'] ?? Supplier::OPENING_BALANCE_PAYABLE,
                 'supplier_type' => $data['supplier_type'] ?? Supplier::TYPE_GOODS,
                 'active_status' => $data['active_status'] ?? true,
                 'created_by' => Auth::id(),
@@ -142,28 +143,53 @@ class SupplierService
     }
 
     /**
-     * A positive opening balance is posted to the general ledger: credit
-     * Accounts Payable and debit the account chosen for it (e.g. an expense
-     * account for a service supplier), or Owner Capital (3110) when none was
-     * chosen, so the debit never lands on a group/mother account. Skipped when
-     * those accounts have not been seeded.
+     * A positive opening balance is posted to the general ledger.
+     *
+     * Payable (the default): credit Accounts Payable and debit the account
+     * chosen for it (e.g. an expense account for a service supplier), or
+     * Owner Capital (3110) when none was chosen, so the debit never lands on
+     * a group/mother account.
+     *
+     * Receivable: debit Accounts Receivable and credit the chosen account (or
+     * Owner Capital), so the supplier owes us. Skipped when those accounts
+     * have not been seeded.
      */
     private function postOpeningBalance(Supplier $supplier): void
     {
         $amount = (float) $supplier->opening_balance;
-        $debitAccount = $supplier->openingBalanceAccount ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
-        $payable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+        $chosenAccount = $supplier->openingBalanceAccount ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
 
-        if ($amount <= 0 || ! $debitAccount || ! $payable) {
+        if ($amount <= 0 || ! $chosenAccount) {
             return;
+        }
+
+        if ($supplier->opening_balance_type === Supplier::OPENING_BALANCE_RECEIVABLE) {
+            $receivable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER);
+
+            if (! $receivable) {
+                return;
+            }
+
+            $lines = [
+                ['account_id' => $receivable->id, 'debit' => $amount, 'particular' => "{$amount} amt dr from {$receivable->name}"],
+                ['account_id' => $chosenAccount->id, 'credit' => $amount, 'particular' => "{$amount} amt cr from {$chosenAccount->name}"],
+            ];
+        } else {
+            $payable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+
+            if (! $payable) {
+                return;
+            }
+
+            $lines = [
+                ['account_id' => $chosenAccount->id, 'debit' => $amount, 'particular' => "{$amount} amt dr from {$chosenAccount->name}"],
+                ['account_id' => $payable->id, 'credit' => $amount, 'particular' => "{$amount} amt cr from {$payable->name}"],
+            ];
         }
 
         $this->ledgerPostingService->post($supplier, [
             'date' => today()->toDateString(),
             'general_particular' => 'initialize supplier account',
-        ], [
-            ['account_id' => $debitAccount->id, 'debit' => $amount, 'particular' => "{$amount} amt dr from {$debitAccount->name}"],
-            ['account_id' => $payable->id, 'credit' => $amount, 'particular' => "{$amount} amt cr from {$payable->name}"],
-        ]);
+        ], $lines);
     }
 }

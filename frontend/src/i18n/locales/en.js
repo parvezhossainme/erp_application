@@ -252,5 +252,13 @@ export default {
         'Product:': 'Product:',
         'All Products': 'All Products',
         'Custom Items': 'Custom Items',
+
+        // Supplier opening balance
+        'Opening Balance Type:': 'Opening Balance Type:',
+        'Payable — We owe the supplier': 'Payable — We owe the supplier',
+        'Receivable — Supplier owes us': 'Receivable — Supplier owes us',
+        'Opening Balance Credit Account:': 'Opening Balance Credit Account:',
+        'Credited to Accounts Payable; debited to Owner Capital by default, or the selected account.': 'Credited to Accounts Payable; debited to Owner Capital by default, or the selected account.',
+        'Debited to Accounts Receivable; credited to Owner Capital by default, or the selected account.': 'Debited to Accounts Receivable; credited to Owner Capital by default, or the selected account.',
     },
 }

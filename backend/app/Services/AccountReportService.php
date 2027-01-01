@@ -768,7 +768,8 @@ class AccountReportService
     {
         $opening = (float) Supplier::query()
             ->when($supplierIds, fn ($query) => $query->whereIn('id', $supplierIds))
-            ->sum('opening_balance');
+            ->get(['opening_balance', 'opening_balance_type'])
+            ->sum(fn (Supplier $supplier) => $supplier->signedOpeningBalance());
 
         return $this->partyStatement(
             SupplierTransaction::query()->with('supplier:id,name')->when($supplierIds, fn ($query) => $query->whereIn('supplier_id', $supplierIds)),
@@ -791,7 +792,7 @@ class AccountReportService
         $rows = Supplier::query()
             ->where('active_status', true)
             ->orderBy('name')
-            ->select(['id', 'name', 'phone', 'email', 'contact_person', 'opening_balance'])
+            ->select(['id', 'name', 'phone', 'email', 'contact_person', 'opening_balance', 'opening_balance_type'])
             ->withCurrentBalance()
             ->get()
             ->map(fn (Supplier $supplier) => [
@@ -800,7 +801,7 @@ class AccountReportService
                 'phone' => $supplier->phone,
                 'email' => $supplier->email,
                 'contact_person' => $supplier->contact_person,
-                'opening_balance' => (float) $supplier->opening_balance,
+                'opening_balance' => $supplier->signedOpeningBalance(),
                 'current_balance' => (float) $supplier->current_balance,
             ]);
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,6 +28,7 @@ class SupplierResource extends JsonResource
             'contact_person_phone' => $this->contact_person_phone,
             'contact_person_email' => $this->contact_person_email,
             'opening_balance' => (float) $this->opening_balance,
+            'opening_balance_type' => $this->opening_balance_type ?? Supplier::OPENING_BALANCE_PAYABLE,
             'opening_balance_account_id' => $this->opening_balance_account_id,
             'opening_balance_account_name' => $this->whenLoaded('openingBalanceAccount', fn () => $this->openingBalanceAccount ? "{$this->openingBalanceAccount->account_number} - {$this->openingBalanceAccount->name}" : null),
             'current_balance' => (float) $this->current_balance,
