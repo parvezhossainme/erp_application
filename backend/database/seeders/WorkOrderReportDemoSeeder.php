@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\ChartOfAccount;
-use App\Models\CompanySetting;
 use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\Product;
@@ -254,26 +253,10 @@ class WorkOrderReportDemoSeeder extends Seeder
      */
     private function seedConcernCompanies(): array
     {
-        $mainCompanyId = CompanySetting::query()->oldest('id')->value('id');
-
         return collect(['Innovative Engineering', 'Green Traders'])
-            ->map(function (string $name) use ($mainCompanyId) {
-                $company = ConcernCompany::query()->firstOrCreate(
-                    ['name' => $name],
-                    [
-                        'company_setting_id' => $mainCompanyId,
-                        'is_active' => true,
-                        'signature_by' => ConcernCompanySeeder::DEFAULT_SIGNERS,
-                    ],
-                );
-
-                if (empty($company->signature_by)) {
-                    $company->signature_by = ConcernCompanySeeder::DEFAULT_SIGNERS;
-                    $company->save();
-                }
-
-                return $company;
-            })
+            ->map(fn (string $name) => app(ConcernCompanySeeder::class)->seedCompany(
+                ConcernCompanySeeder::definition($name),
+            ))
             ->all();
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ChartOfAccount;
+use App\Models\ConcernCompany;
 use App\Models\IncomeExpenseTransaction;
 use App\Models\Purchase;
 use App\Models\Quotation;
@@ -15,6 +16,22 @@ it('seeds work order reports with linked quotations, activity and quotation_for'
 
     $this->seed(WorkOrderReportDemoSeeder::class);
     $this->seed(WorkOrderReportDemoSeeder::class);
+
+    $companies = ConcernCompany::query()
+        ->whereIn('name', ['Innovative Engineering', 'Green Traders'])
+        ->get();
+
+    expect($companies)->toHaveCount(2);
+
+    foreach ($companies as $company) {
+        expect($company->code)->not->toBeEmpty()
+            ->and($company->email)->not->toBeEmpty()
+            ->and($company->phone)->not->toBeEmpty()
+            ->and($company->address)->not->toBeEmpty()
+            ->and($company->logo)->not->toBeEmpty()
+            ->and($company->company_setting_id)->not->toBeNull()
+            ->and($company->sort_order)->toBeGreaterThan(0);
+    }
 
     expect(WorkOrder::where('work_order_no', 'like', 'WO-DEMO-%')->count())->toBe(3)
         ->and(Quotation::where('invoice_number', 'like', 'WO-DEMO-Q-%')->count())->toBe(3)

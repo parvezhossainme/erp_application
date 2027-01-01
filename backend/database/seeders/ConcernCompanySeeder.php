@@ -17,13 +17,13 @@ class ConcernCompanySeeder extends Seeder
     public const DEFAULT_SIGNERS = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
 
     /**
-     * The sub-companies ("Quotation For" options), each with a sample logo so
-     * the quotation letterhead can be previewed locally. Keyed by name so
-     * re-seeding only inserts missing ones.
+     * The default sub-companies ("Quotation For" options), each with a sample
+     * logo so the quotation letterhead can be previewed locally. Keyed by
+     * name so re-seeding only inserts missing ones.
      *
      * @var array<int, array{name: string, code: string, email: string, phone: string, address: string, logo: string}>
      */
-    protected array $companies = [
+    public const COMPANIES = [
         [
             'name' => 'Innovative Engineering',
             'code' => 'IE',
@@ -43,9 +43,9 @@ class ConcernCompanySeeder extends Seeder
         [
             'name' => 'SN Engineering Works',
             'code' => 'SNE',
-            'email' => 'info@snengineering.com',
-            'phone' => '01711000003',
-            'address' => 'Joydevpur, Gazipur, Dhaka',
+            'email' => 'SNENGINEERINGW@GMAIL.COM',
+            'phone' => '01717671536',
+            'address' => 'BLUE SEA MARKET, NAUJOR, GAZIPUR',
             'logo' => 'sn-engineering.png',
         ],
         [
@@ -66,45 +66,113 @@ class ConcernCompanySeeder extends Seeder
         ],
     ];
 
+    /**
+     * Sub-companies used by the demo quotations and work-order reports. Their
+     * codes and contacts match the demo customers in CustomerWorkOrderSeeder,
+     * and each has a bundled logo in database/seeders/logos.
+     *
+     * @var array<int, array{name: string, code: string, email: string, phone: string, address: string, logo: string}>
+     */
+    public const SAMPLE_COMPANIES = [
+        [
+            'name' => 'Gulf Engineering Works',
+            'code' => 'GEW',
+            'email' => 'contact@gulfeng.com',
+            'phone' => '+971501234003',
+            'address' => 'Sheikh Zayed Road, Dubai, UAE',
+            'logo' => 'gulf-engineering.svg',
+        ],
+        [
+            'name' => 'Saudi Build Solutions LLC',
+            'code' => 'SBS',
+            'email' => 'accounts44@saudibuild.sa',
+            'phone' => '+966501234002',
+            'address' => 'Al Olaya District, Riyadh 12611, Saudi Arabia',
+            'logo' => 'saudi-build-solutions.svg',
+        ],
+        [
+            'name' => 'Al Noor Trading Co.',
+            'code' => 'ANT',
+            'email' => 'info@alnoor-trading.com',
+            'phone' => '+966501234001',
+            'address' => 'King Fahad Road, Riyadh 12211, Saudi Arabia',
+            'logo' => 'al-noor-trading.svg',
+        ],
+    ];
+
     public function run(): void
+    {
+        foreach (self::COMPANIES as $index => $row) {
+            $this->seedCompany($row, $index + 1);
+        }
+    }
+
+    /**
+     * The seeded definition for a company name, from the defaults or the demo
+     * sample companies.
+     *
+     * @return array{name: string, code: string, email: string, phone: string, address: string, logo: string}|null
+     */
+    public static function definition(string $name): ?array
+    {
+        return collect([...self::COMPANIES, ...self::SAMPLE_COMPANIES])
+            ->firstWhere('name', $name);
+    }
+
+    /**
+     * Ensure a concern company exists with its complete seeded data. A
+     * soft-deleted company with the same name is restored so quotations that
+     * already reference it keep resolving, and only empty columns are filled
+     * so values the user already set are never overwritten.
+     *
+     * @param  array{name: string, code: string, email: string, phone: string, address: string, logo: string}  $row
+     */
+    public function seedCompany(array $row, ?int $sortOrder = null): ConcernCompany
     {
         $mainCompany = CompanySetting::query()->oldest('id')->first()
             ?? CompanySetting::create([]);
 
-        foreach ($this->companies as $index => $row) {
-            $logoPath = $this->publishLogo($row['logo']);
+        $logoPath = $this->publishLogo($row['logo']);
 
-            $company = ConcernCompany::query()->firstOrCreate(
-                ['name' => $row['name']],
-                [
-                    'company_setting_id' => $mainCompany->id,
-                    'code' => $row['code'],
-                    'email' => $row['email'],
-                    'phone' => $row['phone'],
-                    'address' => $row['address'],
-                    'signature_by' => self::DEFAULT_SIGNERS,
-                    'logo' => $logoPath,
-                    'sort_order' => $index + 1,
-                    'is_active' => true,
-                ],
-            );
+        $company = ConcernCompany::withTrashed()
+            ->where('name', $row['name'])
+            ->first();
 
-            // Backfill the sample logo (and missing contacts) on rows seeded before
-            // logos existed, without overwriting logos the user uploaded.
-            if (! $company->wasRecentlyCreated) {
-                $company->fill(array_filter([
-                    'logo' => $this->existingLogo($company->logo) ?? $logoPath,
-                    'email' => $company->email ?: $row['email'],
-                    'phone' => $company->phone ?: $row['phone'],
-                    'address' => $company->address ?: $row['address'],
-                    'signature_by' => empty($company->signature_by) ? self::DEFAULT_SIGNERS : $company->signature_by,
-                ], fn ($value) => $value !== null));
-
-                if ($company->isDirty()) {
-                    $company->save();
-                }
-            }
+        if (! $company) {
+            return ConcernCompany::create([
+                'company_setting_id' => $mainCompany->id,
+                'name' => $row['name'],
+                'code' => $row['code'],
+                'email' => $row['email'],
+                'phone' => $row['phone'],
+                'address' => $row['address'],
+                'signature_by' => self::DEFAULT_SIGNERS,
+                'logo' => $logoPath,
+                'sort_order' => $sortOrder ?? $this->nextSortOrder(),
+                'is_active' => true,
+            ]);
         }
+
+        if ($company->trashed()) {
+            $company->restore();
+        }
+
+        $company->fill(array_filter([
+            'company_setting_id' => $company->company_setting_id ?: $mainCompany->id,
+            'code' => $company->code ?: $row['code'],
+            'email' => $company->email ?: $row['email'],
+            'phone' => $company->phone ?: $row['phone'],
+            'address' => $company->address ?: $row['address'],
+            'logo' => $this->existingLogo($company->logo) ?? $logoPath,
+            'signature_by' => empty($company->signature_by) ? self::DEFAULT_SIGNERS : $company->signature_by,
+            'sort_order' => $company->sort_order ?: ($sortOrder ?? $this->nextSortOrder()),
+        ], fn ($value) => $value !== null));
+
+        if ($company->isDirty()) {
+            $company->save();
+        }
+
+        return $company;
     }
 
     /**
@@ -122,14 +190,7 @@ class ConcernCompanySeeder extends Seeder
             ?? ConcernCompany::query()->orderBy('sort_order')->orderBy('id')->first();
 
         if (! $company) {
-            $company = ConcernCompany::query()->create([
-                'company_setting_id' => CompanySetting::query()->oldest('id')->value('id')
-                    ?? CompanySetting::create([])->id,
-                'name' => 'Innovative Engineering',
-                'is_active' => true,
-                'signature_by' => self::DEFAULT_SIGNERS,
-                'sort_order' => 1,
-            ]);
+            return app(self::class)->seedCompany(self::COMPANIES[0], 1);
         }
 
         if (empty($company->signature_by)) {
@@ -148,6 +209,11 @@ class ConcernCompanySeeder extends Seeder
         $signer = collect($company->signature_by ?? [])->first(fn ($name) => filled($name));
 
         return $signer ?? self::DEFAULT_SIGNERS[0];
+    }
+
+    private function nextSortOrder(): int
+    {
+        return (int) ConcernCompany::withTrashed()->max('sort_order') + 1;
     }
 
     /**

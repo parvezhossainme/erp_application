@@ -2,8 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\CompanySetting;
-use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\InventoryUnit;
 use App\Models\Quotation;
@@ -15,13 +13,6 @@ use Illuminate\Support\Facades\DB;
 
 class QuotationSampleSeeder extends Seeder
 {
-    /**
-     * The default people who can sign a quotation for the sample sub-companies.
-     *
-     * @var array<int, string>
-     */
-    private const DEFAULT_SIGNERS = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
-
     /**
      * Add three richer sample quotations (multiple line items, a "Quotation For"
      * sub-company and attached terms) so the list and the printed sheet have
@@ -86,19 +77,9 @@ class QuotationSampleSeeder extends Seeder
                     ['active_status' => true],
                 );
 
-                $concernCompany = ConcernCompany::query()->firstOrCreate(
-                    ['name' => $sample['concern_company']],
-                    [
-                        'company_setting_id' => CompanySetting::query()->oldest('id')->value('id'),
-                        'is_active' => true,
-                        'signature_by' => self::DEFAULT_SIGNERS,
-                    ],
+                $concernCompany = app(ConcernCompanySeeder::class)->seedCompany(
+                    ConcernCompanySeeder::definition($sample['concern_company']),
                 );
-
-                if (empty($concernCompany->signature_by)) {
-                    $concernCompany->signature_by = self::DEFAULT_SIGNERS;
-                    $concernCompany->save();
-                }
 
                 $units = InventoryUnit::query()->pluck('id', 'short_name');
 
@@ -187,17 +168,9 @@ class QuotationSampleSeeder extends Seeder
             'active_status' => true,
         ])->save();
 
-        $concernCompany = ConcernCompany::query()->firstOrCreate(
-            ['name' => 'SN ENGINEERING WORKS'],
-            ['is_active' => true, 'signature_by' => self::DEFAULT_SIGNERS],
+        $concernCompany = app(ConcernCompanySeeder::class)->seedCompany(
+            ConcernCompanySeeder::definition('SN Engineering Works'),
         );
-        $concernCompany->fill([
-            'address' => 'BLUE SEA MARKET, NAUJOR, GAZIPUR',
-            'email' => 'SNENGINEERINGW@GMAIL.COM',
-            'phone' => '01717671536',
-            'is_active' => true,
-            'signature_by' => empty($concernCompany->signature_by) ? self::DEFAULT_SIGNERS : $concernCompany->signature_by,
-        ])->save();
 
         $unit = InventoryUnit::query()->firstOrCreate(
             ['short_name' => 'job'],
