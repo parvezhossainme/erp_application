@@ -81,12 +81,12 @@
                             <td class="text-end">{{ basicHours(item) }}</td>
                             <td class="text-end">{{ overtimeHours(item.overtime_hours) }}</td>
                             <td class="text-center">
-                                <v-btn class="me-1" color="blue-darken-3" icon size="x-small" variant="tonal"
-                                    :title="$t('Edit')" @click="openEdit(item)">
+                                <v-btn v-if="can(['attendance.update'])" class="me-1" color="blue-darken-3" icon
+                                    size="x-small" variant="tonal" :title="$t('Edit')" @click="openEdit(item)">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </v-btn>
-                                <v-btn color="red-darken-3" icon size="x-small" variant="tonal" :title="$t('Delete')"
-                                    @click="deleteRecord(item)">
+                                <v-btn v-if="can(['attendance.delete'])" color="red-darken-3" icon size="x-small"
+                                    variant="tonal" :title="$t('Delete')" @click="deleteRecord(item)">
                                     <i class="fa-solid fa-trash"></i>
                                 </v-btn>
                             </td>
@@ -179,9 +179,15 @@ import { rowNumber } from '@/helpers/pagination';
 import Swal from 'sweetalert2';
 import { toast } from 'vue3-toastify';
 import { t } from '@/i18n';
+import { usePermission } from '@/composables/usePermission';
 
 export default {
     name: 'AttendanceList',
+
+    setup() {
+        const { can } = usePermission();
+        return { can };
+    },
 
     data() {
         const today = this.localDate();

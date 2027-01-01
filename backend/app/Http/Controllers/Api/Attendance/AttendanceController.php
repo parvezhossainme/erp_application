@@ -229,7 +229,7 @@ class AttendanceController extends Controller
         ]);
 
         if (
-            $data['first_punch_at'] && $data['last_punch_at']
+            ($data['first_punch_at'] ?? null) && ($data['last_punch_at'] ?? null)
             && $data['last_punch_at'] < $data['first_punch_at']
         ) {
             return response()->json([

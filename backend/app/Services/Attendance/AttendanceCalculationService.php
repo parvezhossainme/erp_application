@@ -535,10 +535,17 @@ class AttendanceCalculationService
                 ]);
             }
 
-            return DailyAttendance::query()->updateOrCreate(
-                ['employee_auto_id' => $employeeAutoId, 'attendance_date' => $date],
-                $values
-            );
+            if ($existing) {
+                $existing->fill($values)->save();
+
+                return $existing->refresh();
+            }
+
+            return DailyAttendance::create([
+                ...$values,
+                'employee_auto_id' => $employeeAutoId,
+                'attendance_date' => $date,
+            ]);
         });
     }
 

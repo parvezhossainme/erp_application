@@ -343,6 +343,50 @@ describe('balance sheet', function () {
 });
 
 describe('dashboard', function () {
+    it('returns the effective date range of the loaded sales and purchases', function () {
+        Sale::factory()->withTotal(1000)->create(['issue_date' => '2026-05-02']);
+        Sale::factory()->withTotal(250)->create(['issue_date' => '2026-06-01']);
+        Purchase::factory()->withTotal(400)->create(['purchase_date' => '2026-05-03']);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-02')
+            ->assertJsonPath('data.to_date', '2026-06-01');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/dashboard?from_date=2026-05-10')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-10')
+            ->assertJsonPath('data.to_date', '2026-06-01');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/dashboard?to_date=2026-05-31')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-02')
+            ->assertJsonPath('data.to_date', '2026-05-31');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/dashboard?from_date=2026-05-01&to_date=2026-05-31')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-01')
+            ->assertJsonPath('data.to_date', '2026-05-31');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/dashboard?from_date=2027-01-01&to_date=2027-01-31')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2027-01-01')
+            ->assertJsonPath('data.to_date', '2027-01-31');
+    });
+
+    it('returns no date range when the dashboard has no sales or purchases', function () {
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', null)
+            ->assertJsonPath('data.to_date', null);
+    });
+
     it('totals sales and purchases and reads receivable, payable and bank balances from the ledger', function () {
         Sale::factory()->withTotal(1000)->create(['issue_date' => '2026-05-02']);
         Sale::factory()->withTotal(250)->create(['issue_date' => '2026-06-01']);

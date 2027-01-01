@@ -729,7 +729,6 @@ const logoutAccount = async () => {
         router.push({ name: 'admin_login' })
     } catch (err) {
         setToast('error', err)
-        console.log(err);
     }
 }
 

@@ -66,8 +66,10 @@ use Illuminate\Support\Facades\Route;
 // Route::post('/attendance/adms/cdata', [AdmsController::class, 'cdata']);
 
 Route::middleware('auth:sanctum')->prefix('attendance')->group(function () {
-    Route::get('/get-employees-for-attendance-in', [AttendanceController::class, 'getEmployeesForAttendanceIN']);
-    Route::get('/get-employees-for-attendance-out', [AttendanceController::class, 'getEmployeesForAttendanceOUT']);
+    Route::get('/get-employees-for-attendance-in', [AttendanceController::class, 'getEmployeesForAttendanceIN'])
+        ->middleware('permission:attendance.check_in|attendance.view');
+    Route::get('/get-employees-for-attendance-out', [AttendanceController::class, 'getEmployeesForAttendanceOUT'])
+        ->middleware('permission:attendance.check_out|attendance.view');
     Route::get('/working-hours', [AttendanceSettingController::class, 'workingHours'])->name('attendance.working-hours');
 
     Route::post('/check-in', [AttendanceController::class, 'checkIn'])->middleware('permission:attendance.check_in');
@@ -87,17 +89,28 @@ Route::middleware('auth:sanctum')->prefix('attendance')->group(function () {
         Route::delete('/holidays/{attendance_holiday}', [AttendanceHolidayController::class, 'destroy']);
     });
 
-    Route::post('/process-logs', [AttendanceController::class, 'processLogs']);
-    Route::get('/logs', [AttendanceLogController::class, 'index']);
+    Route::post('/process-logs', [AttendanceController::class, 'processLogs'])
+        ->middleware('permission:attendance.process');
+    Route::get('/logs', [AttendanceLogController::class, 'index'])
+        ->middleware('permission:attendance.view|attendance.process');
     // Route::get('/reports/monthly', [AttendanceReportController::class, 'monthly']);
-    Route::get('/periods', [AttendancePeriodController::class, 'index']);
-    Route::post('/periods/submit', [AttendancePeriodController::class, 'submit']);
-    Route::post('/periods/approve', [AttendancePeriodController::class, 'approve']);
-    Route::post('/periods/lock', [AttendancePeriodController::class, 'lock']);
-    Route::get('/', [AttendanceController::class, 'index']);
-    Route::put('/{id}', [AttendanceController::class, 'update']);
-    Route::delete('/{id}', [AttendanceController::class, 'destroy']);
-    Route::get('/{dailyAttendance}', [AttendanceController::class, 'show'])->whereNumber('dailyAttendance');
+    Route::get('/periods', [AttendancePeriodController::class, 'index'])
+        ->middleware('permission:attendance.view|attendance.process');
+    Route::post('/periods/submit', [AttendancePeriodController::class, 'submit'])
+        ->middleware('permission:attendance.process');
+    Route::post('/periods/approve', [AttendancePeriodController::class, 'approve'])
+        ->middleware('permission:attendance.process');
+    Route::post('/periods/lock', [AttendancePeriodController::class, 'lock'])
+        ->middleware('permission:attendance.process');
+    Route::get('/', [AttendanceController::class, 'index'])
+        ->middleware('permission:attendance.view');
+    Route::put('/{id}', [AttendanceController::class, 'update'])
+        ->middleware('permission:attendance.update');
+    Route::delete('/{id}', [AttendanceController::class, 'destroy'])
+        ->middleware('permission:attendance.delete');
+    Route::get('/{dailyAttendance}', [AttendanceController::class, 'show'])
+        ->whereNumber('dailyAttendance')
+        ->middleware('permission:attendance.view');
     Route::post('/generate-monthly-records', [AttendanceController::class, 'generateMonthlyRecords'])->middleware('permission:attendance.process');
 });
 
@@ -228,7 +241,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middlewareFor('update', 'permission:work-orders.update')
         ->middlewareFor('destroy', 'permission:work-orders.delete');
 
-    Route::get('/work-orders-list', [WorkOrderController::class, 'getWorkOrderListForDropdownMenu'])->middleware('permission:work-orders.view');
+    Route::get('/work-orders-list', [WorkOrderController::class, 'getWorkOrderListForDropdownMenu'])
+        ->middleware('permission:work-orders.view|attendance.check_in');
 
     // The sale form needs a customer's work orders even without work-orders.view.
     Route::get('/customers/{customer}/work-orders', [WorkOrderController::class, 'forCustomer'])

@@ -207,8 +207,8 @@ const detailsTitle = computed(() => {
 })
 
 const detailsDateRange = computed(() => {
-    const from = filters.from_date || t('All dates')
-    const to = filters.to_date || t('All dates')
+    const from = summary.value?.from_date || t('All dates')
+    const to = summary.value?.to_date || t('All dates')
     return `${t('From Date')}: ${from} | ${t('To Date')}: ${to}`
 })
 
@@ -334,8 +334,8 @@ const openDetails = async (card) => {
     if (card.periodKey) {
         params.period = card.periodKey
     } else if (['sales', 'purchase'].includes(card.id)) {
-        if (filters.from_date) params.from_date = filters.from_date
-        if (filters.to_date) params.to_date = filters.to_date
+        if (summary.value?.from_date) params.from_date = summary.value.from_date
+        if (summary.value?.to_date) params.to_date = summary.value.to_date
     }
 
     try {
@@ -367,7 +367,11 @@ const loadSummary = async () => {
     try {
         const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value))
         const { data } = await axios.get('/api/accounting/reports/dashboard', { params })
-        if (data.success) summary.value = data.data
+        if (data.success) {
+            summary.value = data.data
+            filters.from_date = summary.value.from_date || ''
+            filters.to_date = summary.value.to_date || ''
+        }
     } catch (e) {
         toast.error(e.response?.data?.message || t('Failed to load dashboard.'))
     } finally {

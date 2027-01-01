@@ -236,7 +236,6 @@ export default {
         async fetchWorkOrders() {
             try {
                 const response = await axios.get('/api/work-orders-list');
-                console.log('Work Orders API Response:', response.data);
                 this.workOrders = response.data?.data.work_orders || response.data || [];
             } catch (error) {
                 console.error('Failed to fetch work orders:', error);

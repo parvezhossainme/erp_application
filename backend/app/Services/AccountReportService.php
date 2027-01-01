@@ -365,7 +365,9 @@ class AccountReportService
      * receivable, payable and accounts balances from the ledger. The accounts
      * balance covers the active transaction accounts under Current Assets
      * (Cash/Petty Cash, Bank Accounts with their sub-accounts, and the other
-     * active current assets).
+     * active current assets). `from_date`/`to_date` return the effective range
+     * covered by the loaded sales and purchases: the supplied filter or, when a
+     * side is not filtered, the earliest/latest issue or purchase date.
      *
      * @return array{from_date: ?string, to_date: ?string, total_sales: float, total_purchase: float, total_receivable: float, total_payable: float, accounts_balance: float, accounts: array<int, array{id: int, name: string, account_number: ?string, parent_name: ?string, depth: int, balance: float}>}
      */
@@ -389,6 +391,32 @@ class AccountReportService
             ->when($fromDate, fn ($query) => $query->whereDate('purchase_date', '>=', $fromDate))
             ->when($toDate, fn ($query) => $query->whereDate('purchase_date', '<=', $toDate))
             ->sum(Purchase::netTotalSql());
+
+        $salesDates = Sale::query()
+            ->when($fromDate, fn ($query) => $query->whereDate('issue_date', '>=', $fromDate))
+            ->when($toDate, fn ($query) => $query->whereDate('issue_date', '<=', $toDate))
+            ->selectRaw('MIN(issue_date) as min_date, MAX(issue_date) as max_date')
+            ->first();
+
+        $purchaseDates = Purchase::query()
+            ->when($fromDate, fn ($query) => $query->whereDate('purchase_date', '>=', $fromDate))
+            ->when($toDate, fn ($query) => $query->whereDate('purchase_date', '<=', $toDate))
+            ->selectRaw('MIN(purchase_date) as min_date, MAX(purchase_date) as max_date')
+            ->first();
+
+        $dates = collect([
+            $salesDates?->min_date,
+            $salesDates?->max_date,
+            $purchaseDates?->min_date,
+            $purchaseDates?->max_date,
+        ])
+            ->filter()
+            ->map(fn ($date) => $date instanceof \DateTimeInterface ? $date->toDateString() : substr((string) $date, 0, 10))
+            ->sort()
+            ->values();
+
+        $effectiveFrom = $fromDate ?? $dates->first();
+        $effectiveTo = $toDate ?? $dates->last();
 
         $receivableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->value('id');
         $payableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->value('id');
@@ -434,8 +462,8 @@ class AccountReportService
         }
 
         return [
-            'from_date' => $fromDate,
-            'to_date' => $toDate,
+            'from_date' => $effectiveFrom,
+            'to_date' => $effectiveTo,
             'total_sales' => round((float) $totalSales, 2),
             'total_purchase' => round((float) $totalPurchase, 2),
             'total_receivable' => (float) ($balances[$receivableId] ?? 0),

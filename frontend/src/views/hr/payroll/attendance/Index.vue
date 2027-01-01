@@ -7,7 +7,7 @@
                 <h6 class="m-0">{{ $t('Attendance Management') }}</h6>
 
                 <div class="d-flex gap-2">
-                    <v-btn v-for="tab in tabs" :key="tab.id" class="text-none"
+                    <v-btn v-for="tab in visibleTabs" :key="tab.id" class="text-none"
                         :class="{ 'text-white': activeTab === tab.id }" :color="tab.color"
                         :variant="activeTab === tab.id ? 'flat' : 'outlined'" rounded="0" @click="activeTab = tab.id">
                         <i class="fa-solid me-1" :class="tab.icon"></i> {{ $t(tab.label) }}
@@ -29,6 +29,7 @@ import AttendanceList from './AttendanceList.vue';
 import AttendanceIn from './AttendanceIn.vue';
 import AttendanceOut from './AttendanceOut.vue';
 import Process from './Process.vue';
+import { usePermission } from '@/composables/usePermission';
 
 export default {
     name: 'AttendanceMain',
@@ -40,17 +41,28 @@ export default {
         Process
     },
 
+    setup() {
+        const { can } = usePermission();
+        return { can };
+    },
+
     data() {
         return {
             activeTab: 1, // 1 = List/Search, 2 = IN, 3 = OUT, 4 = Process
 
             tabs: [
-                { id: 1, label: 'Home', icon: 'fa-house', color: 'blue-darken-3' },
-                { id: 2, label: 'IN', icon: 'fa-plus', color: 'green-darken-3' },
-                { id: 3, label: 'Out', icon: 'fa-minus', color: 'red-darken-3' },
-                { id: 4, label: 'Process', icon: 'fa-gears', color: 'orange-darken-3' }
+                { id: 1, label: 'Home', icon: 'fa-house', color: 'blue-darken-3', permissions: [] },
+                { id: 2, label: 'IN', icon: 'fa-plus', color: 'green-darken-3', permissions: ['attendance.check_in'] },
+                { id: 3, label: 'Out', icon: 'fa-minus', color: 'red-darken-3', permissions: ['attendance.check_out'] },
+                { id: 4, label: 'Process', icon: 'fa-gears', color: 'orange-darken-3', permissions: ['attendance.process'] }
             ]
         };
+    },
+
+    computed: {
+        visibleTabs() {
+            return this.tabs.filter((tab) => this.can(tab.permissions));
+        }
     }
 };
 </script>
