@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +32,15 @@ class ConcernCompany extends Model
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        $invalidate = fn () => CacheVersion::bump(CacheVersion::CONCERN_COMPANIES);
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+        static::restored($invalidate);
     }
 
     /**

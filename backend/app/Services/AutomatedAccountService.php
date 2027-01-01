@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
+use App\Support\CacheVersion;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -171,6 +173,21 @@ class AutomatedAccountService
      */
     public function settings(): array
     {
+        return Cache::remember(
+            CacheVersion::keyFor(
+                CacheVersion::AUTOMATED_ACCOUNTS,
+                'settings:'.CacheVersion::current(CacheVersion::ACCOUNT_TYPES),
+            ),
+            now()->addDay(),
+            fn () => $this->buildSettings(),
+        );
+    }
+
+    /**
+     * @return array<int, array{key: string, label: string, account_type_id: int, account_type: ?string, account_id: ?int, account_number: ?string, account_name: ?string}>
+     */
+    private function buildSettings(): array
+    {
         $mapped = ChartOfAccount::withTrashed()
             ->whereNotNull('automated_key')
             ->get(['id', 'account_number', 'name', 'automated_key', 'account_type_id', 'deleted_at'])
@@ -211,7 +228,7 @@ class AutomatedAccountService
      */
     public function update(array $accounts): array
     {
-        return DB::transaction(function () use ($accounts) {
+        DB::transaction(function () use ($accounts) {
             $keys = array_keys(self::DEFINITIONS);
 
             // Include trashed rows: the unique index covers them too, so a key
@@ -237,8 +254,12 @@ class AutomatedAccountService
                         'updated_by' => Auth::id(),
                     ]);
             }
-
-            return $this->settings();
         });
+
+        // The query-builder updates above bypass model events.
+        CacheVersion::bump(CacheVersion::AUTOMATED_ACCOUNTS);
+        CacheVersion::bump(CacheVersion::CHART_OF_ACCOUNTS);
+
+        return $this->settings();
     }
 }

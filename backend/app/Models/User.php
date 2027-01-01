@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\CacheVersion;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -19,6 +20,14 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, Notifiable;
+
+    protected static function booted(): void
+    {
+        $invalidate = fn () => CacheVersion::bump(CacheVersion::AUTH);
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
 
     /**
      * Get the attributes that should be cast.

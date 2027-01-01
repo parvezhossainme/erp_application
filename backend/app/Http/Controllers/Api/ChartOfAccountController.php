@@ -81,33 +81,10 @@ class ChartOfAccountController extends Controller
     {
         $parentId = $request->filled('parent_id') ? $request->integer('parent_id') : null;
 
-        $accounts = ChartOfAccount::query()
-            ->when(
-                $parentId,
-                fn ($query) => $query->where('parent_id', $parentId),
-                fn ($query) => $query->whereNull('parent_id')->where('account_type_id', $request->integer('account_type_id')),
-            )
-            ->active()
-            ->where('is_closed', false)
-            ->with('accountType:id,normal_balance')
-            ->withExists('children as has_children')
-            ->withLedgerTotals()
-            ->orderBy('account_number')
-            ->orderBy('name')
-            ->get(['id', 'account_type_id', 'parent_id', 'account_number', 'name', 'opening_balance', 'is_transaction'])
-            ->map(fn (ChartOfAccount $account) => [
-                'id' => $account->id,
-                'account_type_id' => $account->account_type_id,
-                'parent_id' => $account->parent_id,
-                'account_number' => $account->account_number,
-                'name' => $account->name,
-                'is_transaction' => (bool) $account->is_transaction,
-                'has_children' => (bool) $account->has_children,
-                'balance' => $account->balance,
-                'opening_balance' => (float) $account->opening_balance,
-            ]);
-
-        return ApiResponse::success($accounts);
+        return ApiResponse::success($this->accountService->childrenOptions(
+            $parentId,
+            $request->integer('account_type_id'),
+        ));
     }
 
     public function show(ChartOfAccount $ledger_account): JsonResponse

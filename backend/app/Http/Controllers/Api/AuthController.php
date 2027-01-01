@@ -26,7 +26,7 @@ class AuthController extends Controller
 
         return ApiResponse::success(
             data: [
-                'user' => new UserResource($result['user']),
+                'user' => UserResource::withAccess($result['user'], $this->authService->access($result['user'])),
                 'token' => $result['token'],
                 'idle_timeout' => $result['idle_timeout'],
             ],
@@ -43,6 +43,8 @@ class AuthController extends Controller
 
     public function user(Request $request): JsonResponse
     {
-        return ApiResponse::success(new UserResource($request->user()->load('roles')));
+        $user = $request->user();
+
+        return ApiResponse::success(UserResource::withAccess($user, $this->authService->access($user)));
     }
 }

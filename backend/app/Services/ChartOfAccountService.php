@@ -6,10 +6,12 @@ use App\Models\AccountTransaction;
 use App\Models\AccountTransactionDetail;
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -94,15 +96,26 @@ class ChartOfAccountService
         ?bool $approved = null,
         bool $includeGroups = false,
     ): Collection {
-        $accounts = $this->filtered($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved)
-            ->with('accountType:id,name')
-            ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at']);
+        $cacheKey = CacheVersion::keyFor(
+            CacheVersion::CHART_OF_ACCOUNTS,
+            'options:'.CacheVersion::current(CacheVersion::ACCOUNT_TYPES).':'.md5(serialize([
+                $search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved, $includeGroups,
+            ])),
+        );
 
-        if ($includeGroups) {
-            $accounts = $this->withAncestorGroups($accounts);
-        }
+        $options = Cache::remember($cacheKey, now()->addDay(), function () use ($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved, $includeGroups) {
+            $accounts = $this->filtered($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved)
+                ->with('accountType:id,name')
+                ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at']);
 
-        return $this->mapOptionAccounts($accounts);
+            if ($includeGroups) {
+                $accounts = $this->withAncestorGroups($accounts);
+            }
+
+            return $this->mapOptionAccounts($accounts)->all();
+        });
+
+        return collect($options);
     }
 
     /**
@@ -114,22 +127,76 @@ class ChartOfAccountService
      */
     public function paymentAccountOptions(): Collection
     {
-        $employeeAdvanceId = $this->ledgerPostingService->automatedAccountId(AutomatedAccountService::EMPLOYEE_ADVANCES);
+        $cacheKey = CacheVersion::keyFor(
+            CacheVersion::CHART_OF_ACCOUNTS,
+            'payment-accounts:'.CacheVersion::current(CacheVersion::AUTOMATED_ACCOUNTS).':'.CacheVersion::current(CacheVersion::ACCOUNT_TYPES),
+        );
 
-        $accounts = ChartOfAccount::query()
-            ->ofType(AccountType::ASSET)
+        $options = Cache::remember($cacheKey, now()->addDay(), function () {
+            $employeeAdvanceId = $this->ledgerPostingService->automatedAccountId(AutomatedAccountService::EMPLOYEE_ADVANCES);
+
+            $accounts = ChartOfAccount::query()
+                ->ofType(AccountType::ASSET)
+                ->active()
+                ->approved()
+                ->where('is_transaction', true)
+                ->whereDoesntHave('children')
+                ->where('is_closed', false)
+                ->when($employeeAdvanceId, fn ($query) => $query->whereNot('id', $employeeAdvanceId))
+                ->with('accountType:id,name')
+                ->orderBy('account_number')
+                ->orderBy('name')
+                ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at']);
+
+            return $this->mapOptionAccounts($this->withAncestorGroups($accounts))->all();
+        });
+
+        return collect($options);
+    }
+
+    /**
+     * The direct children of one level of the chart, so a picker can load
+     * the hierarchy one level at a time: the top-level accounts of an account
+     * type, or the open accounts under a parent account. Includes balances,
+     * so it is also invalidated by ledger postings.
+     *
+     * @return Collection<int, array{id: int, account_type_id: int, parent_id: ?int, account_number: ?string, name: string, is_transaction: bool, has_children: bool, balance: float, opening_balance: float}>
+     */
+    public function childrenOptions(?int $parentId = null, int $accountTypeId = 0): Collection
+    {
+        $cacheKey = CacheVersion::keyFor(
+            CacheVersion::CHART_OF_ACCOUNTS,
+            'children:'.CacheVersion::current(CacheVersion::LEDGER).':'.CacheVersion::current(CacheVersion::ACCOUNT_TYPES).':'.($parentId ?? 'root').':'.$accountTypeId,
+        );
+
+        $options = Cache::remember($cacheKey, now()->addHour(), fn () => ChartOfAccount::query()
+            ->when(
+                $parentId,
+                fn ($query) => $query->where('parent_id', $parentId),
+                fn ($query) => $query->whereNull('parent_id')->where('account_type_id', $accountTypeId),
+            )
             ->active()
-            ->approved()
-            ->where('is_transaction', true)
-            ->whereDoesntHave('children')
             ->where('is_closed', false)
-            ->when($employeeAdvanceId, fn ($query) => $query->whereNot('id', $employeeAdvanceId))
-            ->with('accountType:id,name')
+            ->with('accountType:id,normal_balance')
+            ->withExists('children as has_children')
+            ->withLedgerTotals()
             ->orderBy('account_number')
             ->orderBy('name')
-            ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at']);
+            ->get(['id', 'account_type_id', 'parent_id', 'account_number', 'name', 'opening_balance', 'is_transaction'])
+            ->map(fn (ChartOfAccount $account) => [
+                'id' => $account->id,
+                'account_type_id' => $account->account_type_id,
+                'parent_id' => $account->parent_id,
+                'account_number' => $account->account_number,
+                'name' => $account->name,
+                'is_transaction' => (bool) $account->is_transaction,
+                'has_children' => (bool) $account->has_children,
+                'balance' => $account->balance,
+                'opening_balance' => (float) $account->opening_balance,
+            ])
+            ->all());
 
-        return $this->mapOptionAccounts($this->withAncestorGroups($accounts));
+        return collect($options);
     }
 
     /**
@@ -469,6 +536,9 @@ class ChartOfAccountService
                     DB::table($table)->where($column, $parent->id)->update([$column => $child->id]);
                 }
             }
+
+            // The bulk detail update above bypasses model events.
+            CacheVersion::bump(CacheVersion::LEDGER);
 
             if ((float) $parent->opening_balance > 0) {
                 $child->forceFill([

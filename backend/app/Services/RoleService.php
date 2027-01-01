@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,8 @@ class RoleService
 
         $role->syncPermissions($data['permissions'] ?? []);
 
+        CacheVersion::bump(CacheVersion::AUTH);
+
         return $role->load('permissions');
     }
 
@@ -63,11 +66,15 @@ class RoleService
             $role->syncPermissions($data['permissions']);
         }
 
+        CacheVersion::bump(CacheVersion::AUTH);
+
         return $role->load('permissions');
     }
 
     public function delete(Role $role): void
     {
         $role->delete();
+
+        CacheVersion::bump(CacheVersion::AUTH);
     }
 }

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CompanySetting\UpdateCompanySettingRequest;
 use App\Http\Resources\CompanySettingResource;
 use App\Http\Responses\ApiResponse;
-use App\Models\CompanySetting;
 use App\Services\CompanySettingService;
 use App\Services\FileStorageService;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +16,7 @@ class CompanySettingController extends Controller
 
     public function show(): JsonResponse
     {
-        return ApiResponse::success(new CompanySettingResource(CompanySetting::current()));
+        return ApiResponse::success(new CompanySettingResource($this->companySettingService->current()));
     }
 
     /**
@@ -25,7 +24,7 @@ class CompanySettingController extends Controller
      */
     public function branding(): JsonResponse
     {
-        $setting = CompanySetting::current();
+        $setting = $this->companySettingService->current();
 
         return ApiResponse::success([
             'company_name' => $setting->company_name,

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Approvable;
 use App\Models\Concerns\RecordsDeleter;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -40,6 +41,18 @@ class ChartOfAccount extends Model
     ];
 
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        $invalidate = function () {
+            CacheVersion::bump(CacheVersion::CHART_OF_ACCOUNTS);
+            CacheVersion::bump(CacheVersion::AUTOMATED_ACCOUNTS);
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+        static::restored($invalidate);
+    }
 
     /**
      * @return array<string, string>

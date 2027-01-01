@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\CacheVersion;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -13,14 +14,14 @@ class UserService
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
         return User::query()
-            ->with(['roles', 'creator:id,name'])
+            ->with(['roles.permissions', 'permissions', 'creator:id,name'])
             ->latest()
             ->paginate($perPage);
     }
 
     public function find(User $user): User
     {
-        return $user->load('roles');
+        return $user->load(['roles.permissions', 'permissions']);
     }
 
     /**
@@ -69,13 +70,18 @@ class UserService
     {
         $user->syncRoles($roles);
 
-        return $user->load('roles');
+        // Pivot syncs do not fire model events, so invalidate the cached access.
+        CacheVersion::bump(CacheVersion::AUTH);
+
+        return $user->load(['roles.permissions', 'permissions']);
     }
 
     public function revokeRole(User $user, Role $role): User
     {
         $user->removeRole($role);
 
-        return $user->load('roles');
+        CacheVersion::bump(CacheVersion::AUTH);
+
+        return $user->load(['roles.permissions', 'permissions']);
     }
 }

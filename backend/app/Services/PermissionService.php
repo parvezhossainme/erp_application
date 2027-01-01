@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PermissionCategory;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
@@ -53,6 +54,8 @@ class PermissionService
             $permission = Permission::create(['name' => $name, 'guard_name' => 'web']);
 
             $category->permissions()->attach($permission->id);
+
+            CacheVersion::bump(CacheVersion::AUTH);
 
             return $permission;
         });

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AccountTransaction;
 use App\Models\AccountTransactionDetail;
 use App\Models\ChartOfAccount;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -107,7 +108,7 @@ class LedgerPostingService
      */
     public function post(?Model $source, array $header, array $lines): AccountTransaction
     {
-        return DB::transaction(function () use ($source, $header, $lines) {
+        $entry = DB::transaction(function () use ($source, $header, $lines) {
             $lines = $this->balancedLines($lines);
             $this->ensurePostableLines($lines);
 
@@ -123,6 +124,10 @@ class LedgerPostingService
 
             return $entry;
         });
+
+        CacheVersion::bump(CacheVersion::LEDGER);
+
+        return $entry;
     }
 
     /**
@@ -135,7 +140,7 @@ class LedgerPostingService
      */
     public function repost(AccountTransaction $entry, array $header, array $lines): AccountTransaction
     {
-        return DB::transaction(function () use ($entry, $header, $lines) {
+        $entry = DB::transaction(function () use ($entry, $header, $lines) {
             $lines = $this->balancedLines($lines);
             $this->ensurePostableLines($lines);
 
@@ -151,6 +156,10 @@ class LedgerPostingService
 
             return $entry->unsetRelation('details');
         });
+
+        CacheVersion::bump(CacheVersion::LEDGER);
+
+        return $entry;
     }
 
     /**

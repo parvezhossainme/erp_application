@@ -18,7 +18,7 @@ class ProfileController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        return ApiResponse::success(new UserResource($request->user()->load('roles')));
+        return ApiResponse::success(new UserResource($request->user()->load(['roles.permissions', 'permissions'])));
     }
 
     public function update(UpdateProfileRequest $request, FileStorageService $fileStorage): JsonResponse
@@ -30,7 +30,7 @@ class ProfileController extends Controller
 
         $user->save();
 
-        return ApiResponse::success(new UserResource($user->load('roles')), __('Profile updated successfully.'));
+        return ApiResponse::success(new UserResource($user->load(['roles.permissions', 'permissions'])), __('Profile updated successfully.'));
     }
 
     /**

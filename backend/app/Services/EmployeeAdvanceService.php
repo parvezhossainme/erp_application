@@ -82,6 +82,8 @@ class EmployeeAdvanceService
                 'updated_by' => Auth::id(),
             ]);
 
+            $advance->load('employee');
+
             $this->ledgerPostingService->post($advance, $this->advanceJournalHeader($advance), $this->advanceJournalLines($advance));
 
             return $this->withDetail($advance);
@@ -97,7 +99,7 @@ class EmployeeAdvanceService
     public function update(EmployeeAdvance $advance, array $data): EmployeeAdvance
     {
         return DB::transaction(function () use ($advance, $data) {
-            $advance = EmployeeAdvance::query()->lockForUpdate()->findOrFail($advance->id);
+            $advance = EmployeeAdvance::query()->with('employee')->lockForUpdate()->findOrFail($advance->id);
             $hasRecoveries = $advance->recoveries()->exists();
             $startMonth = $data['deduction_start_month'].'-01';
 
@@ -154,7 +156,7 @@ class EmployeeAdvanceService
     public function recordCashRecovery(EmployeeAdvance $advance, array $data): EmployeeAdvance
     {
         return DB::transaction(function () use ($advance, $data) {
-            $advance = EmployeeAdvance::query()->lockForUpdate()->findOrFail($advance->id);
+            $advance = EmployeeAdvance::query()->with('employee')->lockForUpdate()->findOrFail($advance->id);
 
             if ((float) $data['amount'] > $advance->outstandingAmount()) {
                 throw ValidationException::withMessages([
@@ -171,7 +173,7 @@ class EmployeeAdvanceService
                 'created_by' => Auth::id(),
             ]);
 
-            $this->postCashRecovery($recovery);
+            $this->postCashRecovery($recovery, $advance);
 
             return $this->withDetail($advance);
         });
@@ -190,6 +192,7 @@ class EmployeeAdvanceService
         }
 
         return DB::transaction(function () use ($recovery) {
+            $recovery->load('advance');
             $advance = $recovery->advance;
             $this->ledgerPostingService->reverse($recovery);
             $recovery->delete();
@@ -333,13 +336,13 @@ class EmployeeAdvanceService
     /**
      * Cash paid back comes into the cash/bank account and clears what the employee owes.
      */
-    private function postCashRecovery(EmployeeAdvanceRecovery $recovery): void
+    private function postCashRecovery(EmployeeAdvanceRecovery $recovery, EmployeeAdvance $advance): void
     {
         $amount = (float) $recovery->amount;
 
         $this->ledgerPostingService->post($recovery, [
             'date' => $recovery->recovery_date->toDateString(),
-            'general_particular' => 'Advance Salary Repayment - '.$recovery->advance->employee->name,
+            'general_particular' => 'Advance Salary Repayment - '.$advance->employee->name,
         ], [
             ['account_id' => $recovery->payment_account_id, 'debit' => $amount, 'particular' => 'advance salary repayment'],
             ['account_id' => $this->employeeAdvanceAccountId(), 'credit' => $amount, 'particular' => 'advance salary repayment'],

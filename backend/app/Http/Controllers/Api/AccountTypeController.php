@@ -12,6 +12,6 @@ class AccountTypeController extends Controller
 {
     public function index(): JsonResponse
     {
-        return ApiResponse::success(['account_types' => AccountTypeResource::collection(AccountType::query()->orderBy('id')->get())]);
+        return ApiResponse::success(['account_types' => AccountTypeResource::collection(AccountType::cached())]);
     }
 }

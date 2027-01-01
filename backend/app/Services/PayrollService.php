@@ -189,7 +189,7 @@ class PayrollService
     public function pay(SalaryHistory $salary, array $data): SalaryHistory
     {
         return DB::transaction(function () use ($salary, $data) {
-            $salary = SalaryHistory::query()->lockForUpdate()->findOrFail($salary->id);
+            $salary = SalaryHistory::query()->with('employee')->lockForUpdate()->findOrFail($salary->id);
 
             if (! $salary->is_active_record || ! in_array($salary->status, SalaryHistory::PAYABLE_STATUSES, true)) {
                 throw ValidationException::withMessages(['status' => __('Only an approved salary that is not fully paid can be paid.')]);
@@ -383,6 +383,7 @@ class PayrollService
     private function lockedSalaries(array $ids, array $statuses): Collection
     {
         return SalaryHistory::query()
+            ->with('employee')
             ->live()
             ->whereIn('id', $ids)
             ->whereIn('status', $statuses)

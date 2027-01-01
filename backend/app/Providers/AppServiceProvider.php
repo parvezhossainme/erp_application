@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\CacheVersion;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Gate;
@@ -11,6 +13,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Surface accidental N+1 queries during development and tests instead of
+        // silently issuing a query per row.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         // Users with the "Super Admin" role bypass every permission check, including
         // permissions created after this role was seeded. Explicit permissions are still
         // synced onto the role (see RoleSeeder) so `$role->permissions` stays accurate for display.
@@ -58,6 +66,22 @@ class AppServiceProvider extends ServiceProvider
 
         $this->usePublicStorageUrlOfCurrentHost();
         $this->expireIdleAccessTokens();
+        $this->invalidateAuthCacheOnPermissionChanges();
+    }
+
+    /**
+     * Role and permission rows are Spatie models, so their changes are wired
+     * here: any rename, delete or permission-catalog change invalidates the
+     * cached per-user roles/permissions.
+     */
+    private function invalidateAuthCacheOnPermissionChanges(): void
+    {
+        $invalidate = fn () => CacheVersion::bump(CacheVersion::AUTH);
+
+        Role::saved($invalidate);
+        Role::deleted($invalidate);
+        Permission::saved($invalidate);
+        Permission::deleted($invalidate);
     }
 
     /**

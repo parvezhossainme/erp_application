@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Models\CompanySetting;
 use App\Models\ConcernCompany;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 
 class ConcernCompanyService
 {
@@ -30,11 +32,19 @@ class ConcernCompanyService
      */
     public function all(bool $activeOnly = false): Collection
     {
-        return ConcernCompany::query()
-            ->when($activeOnly, fn ($query) => $query->where('is_active', true))
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $rows = Cache::remember(
+            CacheVersion::keyFor(CacheVersion::CONCERN_COMPANIES, $activeOnly ? 'active' : 'all'),
+            now()->addDay(),
+            fn () => ConcernCompany::query()
+                ->when($activeOnly, fn ($query) => $query->where('is_active', true))
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (ConcernCompany $company) => $company->getAttributes())
+                ->all(),
+        );
+
+        return ConcernCompany::hydrate($rows);
     }
 
     /**
