@@ -159,7 +159,7 @@ class CustomerWorkOrderSeeder extends Seeder
                 'total_amount' => 125000.00,
                 'retention_percent' => 10.00,
                 'deliver_date' => Carbon::now()->addDays(30)->toDateString(),
-                'status' => 'Approved',
+                'status' => 'In Progress',
                 'approved_by' => $userId,
                 'approved_at' => Carbon::now()->subDays(58),
             ],

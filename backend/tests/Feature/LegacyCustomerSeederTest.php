@@ -43,7 +43,8 @@ it('seeds work order demo customers with opening balances posted to the ledger a
             && $wo->concern_company_id !== null
             && $wo->concern_company_id === $wo->quotation?->concern_company_id
             && filled($wo->quotation?->signature_by)
-            && ! empty($wo->quotation?->concernCompany?->signature_by)))->toBeTrue();
+            && ! empty($wo->quotation?->concernCompany?->signature_by)))->toBeTrue()
+        ->and($workOrders->every(fn (WorkOrder $wo) => in_array($wo->status, WorkOrder::STATUSES, true)))->toBeTrue();
 
     assertActiveEntryLines(
         Customer::query()->where('email', 'info@alnoor-trading.com')->sole(),

@@ -1103,7 +1103,7 @@ describe('sales dashboard', function () {
     it('narrows the work order totals by status and validates it', function () {
         $customer = Customer::factory()->create();
         $pending = WorkOrder::factory()->for($customer)->create(['status' => 'Pending', 'total_amount' => 100]);
-        WorkOrder::factory()->for($customer)->create(['status' => 'Completed', 'total_amount' => 200]);
+        $completed = WorkOrder::factory()->for($customer)->create(['status' => 'Completed', 'total_amount' => 200]);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $pending->id, 'debit' => 100, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-02']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $pending->id, 'debit' => 0, 'credit' => 40, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-03']);
 
@@ -1112,6 +1112,8 @@ describe('sales dashboard', function () {
             ->assertOk()
             ->assertJsonPath('data.work_orders.count', 1)
             ->assertJsonPath('data.work_orders.total_amount', 100)
+            ->assertJsonPath('data.completed.count', 0)
+            ->assertJsonPath('data.completed.total_amount', 0)
             ->assertJsonPath('data.bill_submitted_not_paid.count', 0)
             ->assertJsonPath('data.bill_submitted_not_paid.amount', 0)
             ->assertJsonPath('data.collection_due.count', 1)
@@ -1119,9 +1121,30 @@ describe('sales dashboard', function () {
             ->assertJsonCount(1, 'data.status_overview');
 
         $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?status=Completed')
+            ->assertOk()
+            ->assertJsonPath('data.work_orders.count', 1)
+            ->assertJsonPath('data.work_orders.total_amount', 200)
+            ->assertJsonPath('data.completed.count', 1)
+            ->assertJsonPath('data.completed.total_amount', 200);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard-details?status=Pending&card=completed')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.rows');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard-details?status=Completed&card=completed')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.rows')
+            ->assertJsonPath('data.rows.0.id', $completed->id);
+
+        $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/sales-dashboard')
             ->assertOk()
             ->assertJsonPath('data.work_orders.count', 2)
+            ->assertJsonPath('data.completed.count', 1)
+            ->assertJsonPath('data.completed.total_amount', 200)
             ->assertJsonPath('data.bill_submitted_not_paid.count', 1)
             ->assertJsonPath('data.bill_submitted_not_paid.amount', 200)
             ->assertJsonPath('data.collection_due.count', 1)
@@ -1131,6 +1154,80 @@ describe('sales dashboard', function () {
             ->getJson('/api/accounting/reports/sales-dashboard?status=Unknown')
             ->assertStatus(422)
             ->assertJsonStructure(['data' => ['status']]);
+    });
+
+    it('accepts statuses stored on work orders outside the predefined list', function () {
+        $customer = Customer::factory()->create();
+        $legacy = WorkOrder::factory()->for($customer)->create(['status' => 'Approved', 'total_amount' => 500, 'issue_date' => '2026-05-02']);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?status=Approved')
+            ->assertOk()
+            ->assertJsonPath('data.work_orders.count', 1)
+            ->assertJsonPath('data.work_orders.total_amount', 500)
+            ->assertJsonPath('data.status_overview.0.status', 'Approved')
+            ->assertJsonPath('data.status_overview.0.count', 1);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard-details?status=Approved&card=work_orders')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.rows')
+            ->assertJsonPath('data.rows.0.id', $legacy->id);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/work-order-collections?status=Approved')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.rows');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/work-order-profitability?status=Approved')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.rows');
+    });
+
+    it('returns the effective date range of the loaded data', function () {
+        $customer = Customer::factory()->create();
+        WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 100, 'status' => 'Pending']);
+        WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-20', 'total_amount' => 200, 'status' => 'Pending']);
+        Sale::factory()->for($customer)->withTotal(300)->create(['issue_date' => '2026-05-10']);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-02')
+            ->assertJsonPath('data.to_date', '2026-05-20');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?from_date=2026-05-10')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-10')
+            ->assertJsonPath('data.to_date', '2026-05-20');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?to_date=2026-05-10')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-05-02')
+            ->assertJsonPath('data.to_date', '2026-05-10');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?from_date=2026-06-01&to_date=2026-06-30')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2026-06-01')
+            ->assertJsonPath('data.to_date', '2026-06-30');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?from_date=2027-01-01&to_date=2027-01-31')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', '2027-01-01')
+            ->assertJsonPath('data.to_date', '2027-01-31');
+    });
+
+    it('returns no date range when the dashboard has no data', function () {
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.from_date', null)
+            ->assertJsonPath('data.to_date', null);
     });
 
     it('lists the work orders behind each work order value, adding up to it', function () {

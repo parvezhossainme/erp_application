@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\Quotation;
 use App\Models\WorkOrder;
@@ -112,6 +113,83 @@ class WorkOrderSeeder extends Seeder
                     'concern_company_id' => $quotation->concern_company_id,
                 ],
             );
+
+            $workOrder->fill([
+                'quotation_id' => $workOrder->quotation_id ?: $quotation->id,
+                'concern_company_id' => $workOrder->concern_company_id ?: $quotation->concern_company_id,
+            ]);
+
+            if ($workOrder->isDirty()) {
+                $workOrder->save();
+            }
+        }
+
+        $this->backfillMissingQuotations($concernCompany, $signatureBy);
+    }
+
+    /**
+     * Give every work order that has no linked quotation (or no "Quotation
+     * For" company) a quotation with the default concern company and signer,
+     * so older seeded work orders show their "Quotation For" like new ones.
+     */
+    private function backfillMissingQuotations(ConcernCompany $concernCompany, string $signatureBy): void
+    {
+        $workOrders = WorkOrder::query()
+            ->where(function ($query) {
+                $query->whereNull('quotation_id')->orWhereNull('concern_company_id');
+            })
+            ->get();
+
+        foreach ($workOrders as $workOrder) {
+            $quotation = $workOrder->quotation_id
+                ? Quotation::withTrashed()->find($workOrder->quotation_id)
+                : null;
+
+            if (! $quotation) {
+                $quotation = Quotation::withTrashed()->firstOrCreate(
+                    ['invoice_number' => $workOrder->work_order_no.'-Q'],
+                    [
+                        'customer_id' => $workOrder->customer_id,
+                        'concern_company_id' => $concernCompany->id,
+                        'signature_by' => $signatureBy,
+                        'description' => $workOrder->work_title,
+                        'issue_date' => $workOrder->issue_date?->toDateString() ?? today()->toDateString(),
+                        'total_amount' => $workOrder->total_amount,
+                        'discount_amount' => 0,
+                        'vat_amount' => 0,
+                        'profit_percent' => 0,
+                        'net_total' => $workOrder->total_amount,
+                        'notes' => 'Sample quotation for work order '.$workOrder->work_order_no.'.',
+                    ],
+                );
+            }
+
+            if ($quotation->trashed()) {
+                $quotation->restore();
+            }
+
+            $quotation->fill([
+                'concern_company_id' => $quotation->concern_company_id ?: $concernCompany->id,
+                'signature_by' => $quotation->signature_by ?: $signatureBy,
+            ]);
+
+            if ($quotation->isDirty()) {
+                $quotation->save();
+            }
+
+            if (! $quotation->items()->exists()) {
+                $quotation->items()->create([
+                    'item_name' => $workOrder->work_title,
+                    'description' => $workOrder->work_title,
+                    'count' => 1,
+                    'weight' => 1,
+                    'qty' => 1,
+                    'unit_price' => $workOrder->total_amount,
+                    'discount' => 0,
+                    'vat' => 0,
+                    'total_amount' => $workOrder->total_amount,
+                ]);
+            }
 
             $workOrder->fill([
                 'quotation_id' => $workOrder->quotation_id ?: $quotation->id,

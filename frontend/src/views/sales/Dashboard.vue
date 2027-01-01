@@ -3,34 +3,35 @@
 
     <div class="main-content-wrapper mt-4">
         <div class="container-fluid">
-            <v-card class="p-3 mb-3">
+            <v-card class="filter-card mb-3">
                 <form class="row g-2 align-items-end" @submit.prevent="load">
                     <div class="col-6 col-md-3">
-                        <label class="form-label mb-0 small">{{ $t('From Date:') }}</label>
-                        <input type="date" class="form-control" v-model="filters.from_date" />
+                        <label class="form-label mb-1 small filter-label">{{ $t('From Date:') }}</label>
+                        <input type="date" class="form-control filter-input" v-model="filters.from_date" />
                     </div>
                     <div class="col-6 col-md-3">
-                        <label class="form-label mb-0 small">{{ $t('To Date:') }}</label>
-                        <input type="date" class="form-control" v-model="filters.to_date" />
+                        <label class="form-label mb-1 small filter-label">{{ $t('To Date:') }}</label>
+                        <input type="date" class="form-control filter-input" v-model="filters.to_date" />
                     </div>
                     <div class="col-12 col-md-3">
-                        <label class="form-label mb-0 small">{{ $t('Work Order Status:') }}</label>
-                        <select class="form-select" v-model="filters.status">
+                        <label class="form-label mb-1 small filter-label">{{ $t('Work Order Status:') }}</label>
+                        <select class="form-select filter-input" v-model="filters.status">
                             <option value="">{{ $t('All statuses') }}</option>
                             <option v-for="name in statusOptions" :key="name" :value="name">{{ $t(name) }}</option>
                         </select>
                     </div>
                     <div class="col-12 col-md-3 d-flex gap-2">
-                        <v-btn type="submit" color="blue-darken-4" class="text-none" :loading="loading">
+                        <v-btn type="submit" color="blue-darken-4" class="text-none flex-grow-1 filter-btn" :loading="loading">
                             <i class="fa-solid fa-filter me-2"></i> {{ $t('Filter') }}
                         </v-btn>
-                        <v-btn class="text-none" variant="outlined" @click="reset" :disabled="loading">
+                        <v-btn class="text-none flex-grow-1 filter-btn" variant="outlined" @click="reset" :disabled="loading">
                             {{ $t('Reset') }}
                         </v-btn>
                     </div>
                 </form>
-                <small class="text-muted d-block mt-2">
-                    {{ $t('The date range applies to work order and invoice issue dates. The status filter applies to the work order totals, status overview and work order cards.') }}
+                <small class="filter-note d-flex align-items-start gap-2 mt-3">
+                    <i class="fa-solid fa-circle-info mt-1"></i>
+                    <span>{{ $t('The date range applies to work order and invoice issue dates. The status filter applies to the work order totals, status overview and work order cards.') }}</span>
                 </small>
             </v-card>
 
@@ -40,7 +41,8 @@
                 <!-- Summary cards -->
                 <div class="row g-3 mb-3">
                     <div class="col-sm-6 col-xl-3" v-for="card in cards" :key="card.label">
-                        <v-card class="stat-card dashboard-clickable" role="button" tabindex="0"
+                        <v-card class="stat-card dashboard-clickable" :style="{ '--card-color': card.color }"
+                            role="button" tabindex="0"
                             :aria-label="$t('View details for {name}', { name: $t(card.label) })"
                             @click="openDetails(card)"
                             @keydown.enter.prevent="openDetails(card)"
@@ -58,8 +60,8 @@
                 <!-- Status overview -->
                 <div class="row g-3 mb-3">
                     <div class="col-lg-7">
-                        <v-card class="p-3 h-100 d-flex flex-column">
-                            <h6 class="mb-3">{{ $t('Work Order Status Overview') }}</h6>
+                        <v-card class="p-3 h-100 d-flex flex-column panel-card">
+                            <h6 class="mb-3 card-heading">{{ $t('Work Order Status Overview') }}</h6>
                             <div class="status-grid">
                                 <div class="status-tile dashboard-clickable" v-for="row in data.status_overview" :key="row.status"
                                     :style="{ borderLeftColor: statusColor(row.status) }"
@@ -68,19 +70,22 @@
                                     @click="openStatusDetails(row.status)"
                                     @keydown.enter.prevent="openStatusDetails(row.status)"
                                     @keydown.space.prevent="openStatusDetails(row.status)">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span class="fw-semibold">{{ $t(row.status) }}</span>
-                                        <span class="badge" :style="{ background: statusColor(row.status) }">{{ row.count }}</span>
+                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                        <span class="status-name">{{ $t(row.status) }}</span>
+                                        <span class="status-count" :style="{ background: statusColor(row.status) }">{{ row.count }}</span>
                                     </div>
                                     <div class="status-amount">{{ money(row.total_amount) }}</div>
-                                    <small class="text-muted">{{ $t('Received') }}: {{ money(row.paid_amount) }}</small>
+                                    <small class="status-received">{{ $t('Received') }}: {{ money(row.paid_amount) }}</small>
                                 </div>
                             </div>
                         </v-card>
                     </div>
                     <div class="col-lg-5">
-                        <v-card class="p-3 h-100 d-flex flex-column">
-                            <h6 class="mb-3">{{ $t('Amount by Status') }}</h6>
+                        <v-card class="p-3 h-100 d-flex flex-column panel-card">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                                <h6 class="mb-0 card-heading">{{ $t('Amount by Status') }}</h6>
+                                <span class="total-chip">{{ $t('Total') }}: {{ money(statusTotal) }}</span>
+                            </div>
                             <div class="chart-box status-chart-box"><canvas ref="statusCanvas"></canvas></div>
                         </v-card>
                     </div>
@@ -89,7 +94,8 @@
                 <!-- Sales performance and due details: each box opens its data in a modal -->
                 <div class="row g-3 mb-3">
                     <div class="col-md-4" v-for="section in sections" :key="section.id">
-                        <v-card class="stat-card dashboard-clickable" role="button" tabindex="0"
+                        <v-card class="stat-card dashboard-clickable" :style="{ '--card-color': section.color }"
+                            role="button" tabindex="0"
                             :aria-label="$t('View details for {name}', { name: $t(section.label) })"
                             @click="openSection(section)"
                             @keydown.enter.prevent="openSection(section)"
@@ -108,13 +114,13 @@
 
         <v-dialog v-model="sectionOpen" :max-width="activeSection?.id === 'collection_due' ? 1200 : 900"
             @after-enter="drawMonthlyChart" @after-leave="destroyMonthlyChart">
-            <v-card v-if="activeSection && data">
-                <v-card-title class="d-flex justify-content-between align-items-center">
+            <v-card v-if="activeSection && data" class="dashboard-dialog">
+                <v-card-title class="d-flex justify-content-between align-items-center dialog-title">
                     <span>{{ $t(activeSection.label) }}</span>
                     <v-btn variant="text" class="text-none" @click="sectionOpen = false">{{ $t('Close') }}</v-btn>
                 </v-card-title>
                 <v-card-text>
-                    <div class="text-muted small mb-3">{{ detailsDateRange }}</div>
+                    <div class="date-range-pill">{{ detailsDateRange }}</div>
 
                     <template v-if="activeSection.id === 'summary'">
                         <table class="table table-sm mb-0">
@@ -151,7 +157,7 @@
                         <div v-if="!data.monthly_sales.length" class="text-muted text-center small">
                             {{ $t('No invoices in this period.') }}
                         </div>
-                        <div v-else class="table-responsive">
+                        <div v-else class="table-responsive dialog-table-wrap">
                             <table class="table table-sm table-striped align-middle mb-0">
                                 <thead>
                                     <tr>
@@ -180,9 +186,9 @@
 
                     <template v-else-if="activeSection.id === 'collection_due'">
                         <div class="d-flex justify-content-end mb-2">
-                            <span class="badge bg-danger fs-6">{{ $t('Total Collection Due') }}: {{ money(data.collection_due.amount) }}</span>
+                            <span class="due-total-badge">{{ $t('Total Collection Due') }}: {{ money(data.collection_due.amount) }}</span>
                         </div>
-                        <div class="table-responsive">
+                        <div class="table-responsive dialog-table-wrap">
                             <table class="table table-striped table-hover align-middle mb-0">
                                 <thead>
                                     <tr>
@@ -230,15 +236,15 @@
         </v-dialog>
 
         <v-dialog v-model="detailsOpen" max-width="1200">
-            <v-card>
-                <v-card-title class="d-flex justify-content-between align-items-center">
+            <v-card class="dashboard-dialog">
+                <v-card-title class="d-flex justify-content-between align-items-center dialog-title">
                     <span>{{ detailsTitle }}</span>
                     <v-btn variant="text" class="text-none" @click="detailsOpen = false">{{ $t('Close') }}</v-btn>
                 </v-card-title>
                 <v-card-text>
-                    <div class="text-muted small mb-3">{{ detailsDateRange }}</div>
+                    <div class="date-range-pill">{{ detailsDateRange }}</div>
                     <v-progress-linear v-if="detailsLoading" indeterminate color="primary" class="mb-3"></v-progress-linear>
-                    <div v-else-if="detailsData && detailsRows.length" class="table-responsive">
+                    <div v-else-if="detailsData && detailsRows.length" class="table-responsive details-table-wrap">
                         <v-table density="compact">
                             <thead>
                                 <tr>
@@ -335,6 +341,10 @@ const cards = computed(() => {
     ]
 })
 
+const statusTotal = computed(() => (
+    (data.value?.status_overview ?? []).reduce((sum, row) => sum + Number(row.total_amount || 0), 0)
+))
+
 const salesRows = computed(() => {
     const s = data.value.sales_summary
     return [
@@ -427,13 +437,13 @@ const workOrderColumns = [
     { key: 'work_title', label: 'Work Title' },
     { key: 'quotation_for', label: 'Quotation For' },
     { key: 'customer_name', label: 'Customer' },
-    { key: 'issue_date', label: 'Date' },
+    { key: 'issue_date', label: 'Issue Date' },
     { key: 'status', label: 'Status', translate: true },
-    { key: 'total_amount', label: 'Total Amount', type: 'money' },
+    { key: 'total_amount', label: 'Work Order Amount', type: 'money' },
     { key: 'retention_amount', label: 'Retention', type: 'money' },
-    { key: 'billed_amount', label: 'Billed Amount', type: 'money' },
+    { key: 'billed_amount', label: 'Billed', type: 'money' },
     { key: 'unbilled_amount', label: 'Unbilled Amount', type: 'money' },
-    { key: 'paid_amount', label: 'Collected Amount', type: 'money' },
+    { key: 'paid_amount', label: 'Collected', type: 'money' },
     { key: 'due_amount', label: 'Due Amount', type: 'money' },
 ]
 
@@ -543,6 +553,7 @@ const drawCharts = async () => {
             },
             options: {
                 maintainAspectRatio: false,
+                cutout: '65%',
                 plugins: {
                     legend: {
                         position: 'bottom',
@@ -585,6 +596,8 @@ const load = async () => {
         const response = await axios.get('/api/accounting/reports/sales-dashboard', { params })
         if (response.data.success) {
             data.value = response.data.data
+            filters.from_date = data.value.from_date || ''
+            filters.to_date = data.value.to_date || ''
             statusOptions.value = data.value.statuses
             await drawCharts()
         }
@@ -609,12 +622,76 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.filter-card {
+    padding: 18px 20px !important;
+    border-radius: 12px !important;
+    border: 1px solid #e8edf5;
+    background: linear-gradient(135deg, #f8fafc 0%, #ffffff 65%);
+}
+
+.filter-label {
+    font-weight: 600;
+    color: #475569;
+}
+
+.filter-input {
+    border-radius: 8px;
+    border-color: #dbe3ee;
+    height: 38px;
+    font-size: 13px;
+}
+
+.filter-input:focus {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.filter-btn {
+    border-radius: 8px !important;
+    letter-spacing: 0;
+    min-height: 38px;
+}
+
+.filter-note {
+    color: #6b7280;
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.panel-card {
+    border-radius: 14px !important;
+    border: 1px solid #eef2f7;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.card-heading {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: 0.1px;
+}
+
+.total-chip {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 .stat-card {
     display: flex;
     align-items: center;
     gap: 15px;
-    padding: 18px;
+    padding: 18px 20px;
     height: 100%;
+    border-radius: 14px !important;
+    border: 1px solid #eef2f7;
+    border-top: 3px solid var(--card-color, #e5e7eb);
+    background: #fff;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
 .stat-card > .min-w-0 {
@@ -622,29 +699,31 @@ onBeforeUnmount(() => {
 }
 
 .stat-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 20px;
+    font-size: 21px;
     flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
 }
 
 .stat-label {
     font-size: 13px;
     line-height: 1.3;
-    color: #6c757d;
+    color: #64748b;
     overflow-wrap: normal;
     word-break: normal;
     text-wrap: balance;
 }
 
 .stat-value {
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
+    color: #111827;
     white-space: nowrap;
     overflow-wrap: normal;
     font-variant-numeric: tabular-nums;
@@ -653,7 +732,7 @@ onBeforeUnmount(() => {
 .stat-sub {
     font-size: 12px;
     line-height: 1.3;
-    color: #6c757d;
+    color: #64748b;
     overflow-wrap: normal;
     word-break: normal;
 }
@@ -674,26 +753,69 @@ onBeforeUnmount(() => {
     gap: 2px;
 }
 
+.status-grid .status-tile:only-child {
+    grid-column: span 6;
+}
+
+.status-grid .status-tile:nth-child(1):nth-last-child(2),
+.status-grid .status-tile:nth-child(2):nth-last-child(1) {
+    grid-column: span 3;
+}
+
+.status-grid .status-tile:nth-child(1):nth-last-child(4),
+.status-grid .status-tile:nth-child(2):nth-last-child(3),
+.status-grid .status-tile:nth-child(3):nth-last-child(2),
+.status-grid .status-tile:nth-child(4):nth-last-child(1) {
+    grid-column: span 3;
+}
+
 .status-grid .status-tile:nth-child(4):nth-last-child(2),
 .status-grid .status-tile:nth-child(5):last-child {
     grid-column: span 3;
 }
 
-.status-grid .status-tile:nth-child(4):last-child {
-    grid-column: span 6;
-}
-
 .status-tile {
     border: 1px solid #e5e7eb;
     border-left: 5px solid #6b7280;
-    border-radius: 6px;
-    padding: 12px 14px;
+    border-radius: 10px;
+    padding: 14px 16px;
     height: 100%;
+    background: #fff;
+    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.status-tile:hover {
+    background: #f8fafc;
+}
+
+.status-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.status-count {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 4px 10px;
+    min-width: 34px;
+    border-radius: 999px;
+    text-align: center;
+    color: #fff;
+    flex-shrink: 0;
 }
 
 .status-amount {
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 700;
+    color: #111827;
+    font-variant-numeric: tabular-nums;
+}
+
+.status-received {
+    font-size: 12px;
+    color: #64748b;
 }
 
 .chart-box {
@@ -731,5 +853,69 @@ onBeforeUnmount(() => {
 .dashboard-clickable-row:focus-visible {
     background: rgba(37, 99, 235, 0.06);
     outline: none;
+}
+
+.dashboard-dialog {
+    border-radius: 14px !important;
+    overflow: hidden;
+}
+
+.dialog-title {
+    padding: 18px 22px;
+    border-bottom: 1px solid #eef2f7;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.date-range-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    margin-bottom: 12px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+}
+
+.dialog-table-wrap,
+.details-table-wrap {
+    border: 1px solid #e9eef5;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.dialog-table-wrap :deep(thead th),
+.details-table-wrap :deep(thead th) {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.dialog-table-wrap :deep(tbody tr:hover),
+.details-table-wrap :deep(tbody tr:hover) {
+    background: #f5f8ff;
+}
+
+.dialog-table-wrap :deep(tfoot td),
+.details-table-wrap :deep(tfoot th) {
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+}
+
+.due-total-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
 }
 </style>

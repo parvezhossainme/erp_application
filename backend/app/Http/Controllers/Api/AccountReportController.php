@@ -293,7 +293,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')],
-            'status' => ['nullable', Rule::in(WorkOrder::STATUSES)],
+            'status' => ['nullable', Rule::in($this->workOrderStatuses())],
         ]);
 
         return ApiResponse::success($this->reportService->workOrderCollections(
@@ -307,7 +307,7 @@ class AccountReportController extends Controller
     {
         $request->validate([
             ...$this->dateRangeRules(),
-            'status' => ['nullable', Rule::in(WorkOrder::STATUSES)],
+            'status' => ['nullable', Rule::in($this->workOrderStatuses())],
         ]);
 
         return ApiResponse::success($this->reportService->salesDashboard(
@@ -359,7 +359,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'card' => ['required', Rule::in(['work_orders', 'completed', 'bill_submitted_not_paid', 'collection_due', 'sales', 'received', 'outstanding', 'largest'])],
-            'status' => ['nullable', Rule::in(WorkOrder::STATUSES)],
+            'status' => ['nullable', Rule::in($this->workOrderStatuses())],
         ]);
 
         return ApiResponse::success($this->reportService->salesDashboardDetails(
@@ -374,7 +374,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'customer_id' => ['nullable', 'integer', Rule::exists('customers', 'id')],
-            'status' => ['nullable', Rule::in(WorkOrder::STATUSES)],
+            'status' => ['nullable', Rule::in($this->workOrderStatuses())],
         ]);
 
         return ApiResponse::success($this->reportService->workOrderProfitability(
@@ -440,6 +440,22 @@ class AccountReportController extends Controller
     /**
      * @return array<string, array<int, string>>
      */
+    /**
+     * The predefined work order statuses plus any other status stored on
+     * existing work orders (e.g. legacy seeded rows), so the status filter and
+     * status-tile details accept every status the dashboard can show.
+     *
+     * @return array<int, string>
+     */
+    private function workOrderStatuses(): array
+    {
+        return collect(WorkOrder::STATUSES)
+            ->merge(WorkOrder::query()->distinct()->whereNotNull('status')->pluck('status'))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     private function dateRangeRules(): array
     {
         return [

@@ -1266,7 +1266,9 @@ class AccountReportService
      * The Sales Dashboard: work orders (by issue date) with their status
      * breakdown, completed work orders' unbilled and collection-due amounts,
      * and the sales invoices (by issue date) with what has been collected on
-     * them.
+     * them. `from_date`/`to_date` return the effective range covered by the
+     * loaded data: the supplied filter or, when a side is not filtered, the
+     * earliest/latest issue date among the loaded work orders and invoices.
      *
      * A work order's billed amount is its active "Invoice" ledger debits and
      * its paid amount is its active "Payment Received" ledger credits, as the
@@ -1276,8 +1278,8 @@ class AccountReportService
      * collected amount. An invoice's paid amount is the same kind of entries
      * carrying its invoice number. The two are reported separately and never
      * added together, as one payment can belong to both. The status filter
-     * narrows the work order totals, status overview and the work order
-     * cards, which cover every work order in the range (not only completed).
+     * narrows the work order totals, status overview and every work order
+     * card (including Completed Work Orders).
      *
      * @return array<string, mixed>
      */
@@ -1291,26 +1293,30 @@ class AccountReportService
             'paid_amount' => round($rows->sum('paid_amount'), 2),
         ];
 
-        $statuses = collect(WorkOrder::STATUSES)->merge($workOrders->pluck('status'))->unique()->values();
+        $statuses = collect(WorkOrder::STATUSES)->merge($workOrders->pluck('status')->filter())->unique()->values();
         $statusRows = $statuses
             ->filter(fn (string $name) => ! $status || $name === $status)
             ->map(fn (string $name) => ['status' => $name, ...$summarise($workOrders->where('status', $name))])
             ->values();
 
-        $completed = $workOrders->where('status', 'Completed');
         $scoped = $status ? $workOrders->where('status', $status) : $workOrders;
+        $completed = $scoped->where('status', 'Completed');
         $billSubmittedNotPaid = $scoped->filter(fn (array $row) => $row['unbilled_amount'] > 0)->values();
         $collectionDue = $scoped->filter(fn (array $row) => $row['collection_due_amount'] > 0)->values();
 
         $sales = $this->salesDashboardInvoices($fromDate, $toDate);
+
+        $dates = $workOrders->pluck('issue_date')->merge($sales->pluck('issue_date'))->filter()->sort()->values();
+        $effectiveFrom = $fromDate ?? $dates->first();
+        $effectiveTo = $toDate ?? $dates->last();
 
         $totalSales = round($sales->sum('net_total'), 2);
         $payable = round($sales->sum('payable_amount'), 2);
         $received = round($sales->sum('paid_amount'), 2);
 
         return [
-            'from_date' => $fromDate,
-            'to_date' => $toDate,
+            'from_date' => $effectiveFrom,
+            'to_date' => $effectiveTo,
             'status' => $status,
             'statuses' => $statuses->all(),
             'work_orders' => $summarise($scoped),
@@ -1357,8 +1363,8 @@ class AccountReportService
     {
         if (in_array($card, ['work_orders', 'completed', 'bill_submitted_not_paid', 'collection_due'], true)) {
             $workOrders = $this->salesDashboardWorkOrders($fromDate, $toDate);
-            $completed = $workOrders->where('status', 'Completed');
             $scoped = $status ? $workOrders->where('status', $status) : $workOrders;
+            $completed = $scoped->where('status', 'Completed');
 
             $rows = match ($card) {
                 'work_orders', 'bill_submitted_not_paid' => $scoped,

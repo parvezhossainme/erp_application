@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ChartOfAccount;
+use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
 use App\Models\ItemCategory;
@@ -86,6 +87,34 @@ it('runs the legacy demo seeder chain idempotently', function () {
     assertActiveEntryLines(EmployeeAdvance::first(), ['1191' => [12000, 0], '1110' => [0, 12000]]);
     assertTrialBalanceBalanced();
     assertLedgerAuditClean();
+});
+
+it('backfills missing quotation links for existing work orders', function () {
+    adminUser();
+    $this->seed(CustomerSeeder::class);
+
+    $customer = Customer::query()->where('email', 'info1@abccorp.com')->firstOrFail();
+    $workOrder = WorkOrder::factory()->for($customer)->create([
+        'work_order_no' => 'WO-LEGACY-001',
+        'status' => 'Pending',
+        'total_amount' => 1234.50,
+    ]);
+
+    expect($workOrder->quotation_id)->toBeNull()
+        ->and($workOrder->concern_company_id)->toBeNull();
+
+    $this->seed(WorkOrderSeeder::class);
+
+    $workOrder->refresh();
+    $quotation = $workOrder->quotation;
+
+    expect($workOrder->quotation_id)->not->toBeNull()
+        ->and($workOrder->concern_company_id)->not->toBeNull()
+        ->and($quotation)->not->toBeNull()
+        ->and($quotation->invoice_number)->toBe('WO-LEGACY-001-Q')
+        ->and($quotation->concern_company_id)->toBe($workOrder->concern_company_id)
+        ->and($quotation->signature_by)->not->toBeEmpty()
+        ->and($quotation->items()->count())->toBe(1);
 });
 
 it('seeds the base database seeders idempotently', function () {
