@@ -1346,9 +1346,10 @@ class AccountReportService
     /**
      * The rows behind one Sales Dashboard value, under the same filters, so
      * their totals add up to the value clicked: work orders (all, narrowed by
-     * the status filter or a status tile's status; completed; with an
-     * unbilled amount; with a collection due) or sales invoices (all; with a
-     * payment; still outstanding; the largest).
+     * the status filter or a status tile's status; completed; the whole
+     * work-order scope for bill submitted but not paid, matching the Work
+     * Order Collection & Due report; with a collection due) or sales invoices
+     * (all; with a payment; still outstanding; the largest).
      *
      * @return array{rows: array<int, array<string, mixed>>, totals: array<string, float>}
      */
@@ -1360,13 +1361,12 @@ class AccountReportService
             $scoped = $status ? $workOrders->where('status', $status) : $workOrders;
 
             $rows = match ($card) {
-                'work_orders' => $scoped,
+                'work_orders', 'bill_submitted_not_paid' => $scoped,
                 'completed' => $completed,
-                'bill_submitted_not_paid' => $scoped->filter(fn (array $row) => $row['unbilled_amount'] > 0),
                 'collection_due' => $scoped->filter(fn (array $row) => $row['collection_due_amount'] > 0),
             };
 
-            return $this->dashboardDetailRows($rows->values(), ['total_amount', 'billed_amount', 'unbilled_amount', 'paid_amount', 'due_amount', 'collection_due_amount']);
+            return $this->dashboardDetailRows($rows->values(), ['total_amount', 'retention_amount', 'billed_amount', 'unbilled_amount', 'paid_amount', 'due_amount', 'collection_due_amount']);
         }
 
         $sales = $this->salesDashboardInvoices($fromDate, $toDate);
@@ -1391,7 +1391,7 @@ class AccountReportService
     private function salesDashboardWorkOrders(?string $fromDate, ?string $toDate): Collection
     {
         return WorkOrder::query()
-            ->with('customer:id,name')
+            ->with(['customer:id,name', 'quotation.concernCompany:id,name'])
             ->withPaymentTotals()
             ->withSum(['transactions as billed_amount' => fn ($query) => $query->where('status', true)->where('transaction_type', 'Invoice')], 'debit')
             ->when($fromDate, fn ($query) => $query->whereDate('issue_date', '>=', $fromDate))
@@ -1408,10 +1408,12 @@ class AccountReportService
                     'id' => $workOrder->id,
                     'work_order_no' => $workOrder->work_order_no,
                     'work_title' => $workOrder->work_title,
+                    'quotation_for' => $workOrder->quotation?->concernCompany?->name,
                     'customer_name' => $workOrder->customer?->name,
                     'issue_date' => $workOrder->issue_date?->toDateString(),
                     'status' => $workOrder->status,
                     'total_amount' => $total,
+                    'retention_amount' => $workOrder->retention_amount,
                     'billed_amount' => $billed,
                     'unbilled_amount' => round(max($total - $billed, 0), 2),
                     'collection_due_amount' => round(max($billed - $paid, 0), 2),

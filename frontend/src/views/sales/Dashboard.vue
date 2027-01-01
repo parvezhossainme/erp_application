@@ -58,31 +58,30 @@
                 <!-- Status overview -->
                 <div class="row g-3 mb-3">
                     <div class="col-lg-7">
-                        <v-card class="p-3 h-100">
+                        <v-card class="p-3 h-100 d-flex flex-column">
                             <h6 class="mb-3">{{ $t('Work Order Status Overview') }}</h6>
-                            <div class="row g-2">
-                                <div class="col-sm-6 col-xl-4" v-for="row in data.status_overview" :key="row.status">
-                                    <div class="status-tile dashboard-clickable" :style="{ borderLeftColor: statusColor(row.status) }"
-                                        role="button" tabindex="0"
-                                        :aria-label="$t('View details for {name}', { name: $t(row.status) })"
-                                        @click="openStatusDetails(row.status)"
-                                        @keydown.enter.prevent="openStatusDetails(row.status)"
-                                        @keydown.space.prevent="openStatusDetails(row.status)">
-                                        <div class="d-flex justify-content-between align-items-center">
-                                            <span class="fw-semibold">{{ $t(row.status) }}</span>
-                                            <span class="badge" :style="{ background: statusColor(row.status) }">{{ row.count }}</span>
-                                        </div>
-                                        <div class="status-amount">{{ money(row.total_amount) }}</div>
-                                        <small class="text-muted">{{ $t('Received') }}: {{ money(row.paid_amount) }}</small>
+                            <div class="status-grid">
+                                <div class="status-tile dashboard-clickable" v-for="row in data.status_overview" :key="row.status"
+                                    :style="{ borderLeftColor: statusColor(row.status) }"
+                                    role="button" tabindex="0"
+                                    :aria-label="$t('View details for {name}', { name: $t(row.status) })"
+                                    @click="openStatusDetails(row.status)"
+                                    @keydown.enter.prevent="openStatusDetails(row.status)"
+                                    @keydown.space.prevent="openStatusDetails(row.status)">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="fw-semibold">{{ $t(row.status) }}</span>
+                                        <span class="badge" :style="{ background: statusColor(row.status) }">{{ row.count }}</span>
                                     </div>
+                                    <div class="status-amount">{{ money(row.total_amount) }}</div>
+                                    <small class="text-muted">{{ $t('Received') }}: {{ money(row.paid_amount) }}</small>
                                 </div>
                             </div>
                         </v-card>
                     </div>
                     <div class="col-lg-5">
-                        <v-card class="p-3 h-100">
+                        <v-card class="p-3 h-100 d-flex flex-column">
                             <h6 class="mb-3">{{ $t('Amount by Status') }}</h6>
-                            <div class="chart-box"><canvas ref="statusCanvas"></canvas></div>
+                            <div class="chart-box status-chart-box"><canvas ref="statusCanvas"></canvas></div>
                         </v-card>
                     </div>
                 </div>
@@ -426,13 +425,15 @@ const printSection = () => {
 const workOrderColumns = [
     { key: 'work_order_no', label: 'Work Order No' },
     { key: 'work_title', label: 'Work Title' },
+    { key: 'quotation_for', label: 'Quotation For' },
     { key: 'customer_name', label: 'Customer' },
     { key: 'issue_date', label: 'Date' },
     { key: 'status', label: 'Status', translate: true },
     { key: 'total_amount', label: 'Total Amount', type: 'money' },
+    { key: 'retention_amount', label: 'Retention', type: 'money' },
     { key: 'billed_amount', label: 'Billed Amount', type: 'money' },
     { key: 'unbilled_amount', label: 'Unbilled Amount', type: 'money' },
-    { key: 'paid_amount', label: 'Paid Amount', type: 'money' },
+    { key: 'paid_amount', label: 'Collected Amount', type: 'money' },
     { key: 'due_amount', label: 'Due Amount', type: 'money' },
 ]
 
@@ -492,7 +493,8 @@ const openDetails = async (card) => {
     const params = { card: card.id }
     if (data.value.from_date) params.from_date = data.value.from_date
     if (data.value.to_date) params.to_date = data.value.to_date
-    if (card.status) params.status = card.status
+    const status = card.status ?? data.value.status
+    if (status) params.status = status
 
     try {
         const response = await axios.get('/api/accounting/reports/sales-dashboard-details', { params })
@@ -539,7 +541,15 @@ const drawCharts = async () => {
                 labels: rows.map((row) => t(row.status)),
                 datasets: [{ data: rows.map((row) => row.total_amount), backgroundColor: rows.map((row) => statusColor(row.status)) }],
             },
-            options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 12, padding: 10, font: { size: 11 } },
+                    },
+                },
+            },
         })
     }
 }
@@ -607,6 +617,10 @@ onBeforeUnmount(() => {
     height: 100%;
 }
 
+.stat-card > .min-w-0 {
+    flex: 1 1 auto;
+}
+
 .stat-icon {
     width: 48px;
     height: 48px;
@@ -621,25 +635,59 @@ onBeforeUnmount(() => {
 
 .stat-label {
     font-size: 13px;
+    line-height: 1.3;
     color: #6c757d;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-wrap: balance;
 }
 
 .stat-value {
     font-size: 20px;
     font-weight: 700;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
 }
 
 .stat-sub {
     font-size: 12px;
+    line-height: 1.3;
     color: #6c757d;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.status-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 12px;
+    flex: 1 1 auto;
+}
+
+.status-grid .status-tile {
+    grid-column: span 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+}
+
+.status-grid .status-tile:nth-child(4):nth-last-child(2),
+.status-grid .status-tile:nth-child(5):last-child {
+    grid-column: span 3;
+}
+
+.status-grid .status-tile:nth-child(4):last-child {
+    grid-column: span 6;
 }
 
 .status-tile {
     border: 1px solid #e5e7eb;
     border-left: 5px solid #6b7280;
     border-radius: 6px;
-    padding: 10px 12px;
+    padding: 12px 14px;
     height: 100%;
 }
 
@@ -651,6 +699,12 @@ onBeforeUnmount(() => {
 .chart-box {
     position: relative;
     height: 260px;
+}
+
+.status-chart-box {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 260px;
 }
 
 .min-w-0 {

@@ -1138,7 +1138,7 @@ describe('sales dashboard', function () {
         $completed = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 10000, 'status' => 'Completed']);
         $settled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 4000, 'status' => 'Completed']);
         $billedUnpaid = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-05', 'total_amount' => 5000, 'status' => 'Completed']);
-        WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'Pending']);
+        $pending = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'Pending']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-07-04', 'total_amount' => 9999, 'status' => 'Pending']);
         Sale::factory()->for($customer)->withTotal(4000)->create(['work_order_id' => $settled->id, 'issue_date' => '2026-05-03']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 4000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-03']);
@@ -1161,13 +1161,18 @@ describe('sales dashboard', function () {
             ->assertJsonCount(3, 'data.rows')
             ->assertJsonPath('data.totals.total_amount', 19000);
         $details('card=bill_submitted_not_paid')
-            ->assertJsonCount(2, 'data.rows')
+            ->assertJsonCount(4, 'data.rows')
             ->assertJsonPath('data.rows.0.id', $completed->id)
-            ->assertJsonPath('data.totals.total_amount', 13000)
-            ->assertJsonPath('data.totals.billed_amount', 0)
+            ->assertJsonPath('data.totals.total_amount', 22000)
+            ->assertJsonPath('data.totals.billed_amount', 9000)
             ->assertJsonPath('data.totals.unbilled_amount', 13000)
-            ->assertJsonPath('data.totals.paid_amount', 2500)
-            ->assertJsonPath('data.totals.due_amount', 10500);
+            ->assertJsonPath('data.totals.paid_amount', 8500)
+            ->assertJsonPath('data.totals.due_amount', 13500);
+        $details('card=bill_submitted_not_paid&status=Pending')
+            ->assertJsonCount(1, 'data.rows')
+            ->assertJsonPath('data.rows.0.id', $pending->id)
+            ->assertJsonPath('data.totals.total_amount', 3000)
+            ->assertJsonPath('data.totals.unbilled_amount', 3000);
         $details('card=collection_due')
             ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.id', $billedUnpaid->id)
@@ -1218,13 +1223,13 @@ describe('sales dashboard', function () {
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/sales-dashboard-details?from_date=2026-05-01&to_date=2026-05-31&card=bill_submitted_not_paid')
             ->assertOk()
-            ->assertJsonCount(1, 'data.rows')
-            ->assertJsonPath('data.rows.0.id', $unbilledUnpaid->id)
-            ->assertJsonPath('data.totals.total_amount', 4000)
-            ->assertJsonPath('data.totals.billed_amount', 0)
+            ->assertJsonCount(3, 'data.rows')
+            ->assertJsonPath('data.rows.0.id', $billedUnpaid->id)
+            ->assertJsonPath('data.totals.total_amount', 12000)
+            ->assertJsonPath('data.totals.billed_amount', 8000)
             ->assertJsonPath('data.totals.unbilled_amount', 4000)
-            ->assertJsonPath('data.totals.paid_amount', 1000)
-            ->assertJsonPath('data.totals.due_amount', 3000);
+            ->assertJsonPath('data.totals.paid_amount', 6000)
+            ->assertJsonPath('data.totals.due_amount', 6000);
     });
 
     it('never shows negative unbilled or collection due amounts', function () {
