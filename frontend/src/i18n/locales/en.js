@@ -253,6 +253,21 @@ export default {
         'All Products': 'All Products',
         'Custom Items': 'Custom Items',
 
+        // Sales dashboard cards
+        'Bill Submitted But Not Paid': 'Bill Submitted But Not Paid',
+        'Total Collection Due': 'Total Collection Due',
+        'completed work orders with unbilled amount': 'completed work orders with unbilled amount',
+        'completed work orders with collection due': 'completed work orders with collection due',
+        'work orders with unbilled amount': 'work orders with unbilled amount',
+        'work orders with collection due': 'work orders with collection due',
+        'Billed Amount': 'Billed Amount',
+        'Unbilled Amount': 'Unbilled Amount',
+        'Collected Amount': 'Collected Amount',
+        'Collection Due': 'Collection Due',
+        'No completed work orders with a collection due.': 'No completed work orders with a collection due.',
+        'No work orders with a collection due.': 'No work orders with a collection due.',
+        'The date range applies to work order and invoice issue dates. The status filter applies to the work order totals, status overview and work order cards.': 'The date range applies to work order and invoice issue dates. The status filter applies to the work order totals, status overview and work order cards.',
+
         // Supplier opening balance
         'Opening Balance Type:': 'Opening Balance Type:',
         'Payable — We owe the supplier': 'Payable — We owe the supplier',

@@ -358,7 +358,7 @@ class AccountReportController extends Controller
     {
         $request->validate([
             ...$this->dateRangeRules(),
-            'card' => ['required', Rule::in(['work_orders', 'completed', 'bill_not_submitted', 'outstanding_due', 'sales', 'received', 'outstanding', 'largest'])],
+            'card' => ['required', Rule::in(['work_orders', 'completed', 'bill_submitted_not_paid', 'collection_due', 'sales', 'received', 'outstanding', 'largest'])],
             'status' => ['nullable', Rule::in(WorkOrder::STATUSES)],
         ]);
 

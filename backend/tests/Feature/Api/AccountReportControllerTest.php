@@ -1055,47 +1055,77 @@ describe('work order collections', function () {
 });
 
 describe('sales dashboard', function () {
-    it('summarises work orders by status and lists completed work orders without a bill', function () {
+    it('summarises work orders by status and computes unbilled and collection due amounts', function () {
         $customer = Customer::factory()->create(['name' => 'Dash Customer']);
         $completed = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 10000, 'status' => 'Completed']);
         $settled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 4000, 'status' => 'Completed']);
-        WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'In Progress']);
+        $billedUnpaid = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-05', 'total_amount' => 5000, 'status' => 'Completed']);
+        $inProgress = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'In Progress']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-07-04', 'total_amount' => 9999, 'status' => 'Pending']);
         Sale::factory()->for($customer)->withTotal(4000)->create(['work_order_id' => $settled->id, 'issue_date' => '2026-05-03']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 4000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-03']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $billedUnpaid->id, 'debit' => 5000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-05']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $completed->id, 'debit' => 0, 'credit' => 2500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $completed->id, 'debit' => 0, 'credit' => 900, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-11', 'status' => false]);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 0, 'credit' => 4000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-12']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $billedUnpaid->id, 'debit' => 0, 'credit' => 2000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-13']);
 
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/sales-dashboard?from_date=2026-05-01&to_date=2026-05-31')
             ->assertOk()
-            ->assertJsonPath('data.work_orders.count', 3)
-            ->assertJsonPath('data.work_orders.total_amount', 17000)
-            ->assertJsonPath('data.completed.count', 2)
-            ->assertJsonPath('data.completed.total_amount', 14000)
-            ->assertJsonPath('data.bill_not_submitted.count', 1)
-            ->assertJsonPath('data.bill_not_submitted.amount', 10000)
-            ->assertJsonPath('data.outstanding_due.count', 1)
-            ->assertJsonPath('data.outstanding_due.amount', 7500)
-            ->assertJsonCount(1, 'data.bill_not_submitted_rows')
-            ->assertJsonCount(1, 'data.due_rows')
-            ->assertJsonPath('data.bill_not_submitted_rows.0.customer_name', 'Dash Customer')
-            ->assertJsonPath('data.bill_not_submitted_rows.0.paid_amount', 2500)
-            ->assertJsonPath('data.bill_not_submitted_rows.0.due_amount', 7500)
+            ->assertJsonPath('data.work_orders.count', 4)
+            ->assertJsonPath('data.work_orders.total_amount', 22000)
+            ->assertJsonPath('data.completed.count', 3)
+            ->assertJsonPath('data.completed.total_amount', 19000)
+            ->assertJsonPath('data.completed.paid_amount', 8500)
+            ->assertJsonPath('data.bill_submitted_not_paid.count', 2)
+            ->assertJsonPath('data.bill_submitted_not_paid.amount', 13000)
+            ->assertJsonPath('data.collection_due.count', 1)
+            ->assertJsonPath('data.collection_due.amount', 3000)
+            ->assertJsonCount(2, 'data.bill_submitted_not_paid_rows')
+            ->assertJsonCount(1, 'data.collection_due_rows')
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.id', $completed->id)
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.customer_name', 'Dash Customer')
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.billed_amount', 0)
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.unbilled_amount', 10000)
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.paid_amount', 2500)
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.due_amount', 7500)
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.1.id', $inProgress->id)
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.1.unbilled_amount', 3000)
+            ->assertJsonPath('data.collection_due_rows.0.id', $billedUnpaid->id)
+            ->assertJsonPath('data.collection_due_rows.0.billed_amount', 5000)
+            ->assertJsonPath('data.collection_due_rows.0.paid_amount', 2000)
+            ->assertJsonPath('data.collection_due_rows.0.collection_due_amount', 3000)
             ->assertJsonPath('data.status_overview.0.status', 'Pending')
             ->assertJsonPath('data.status_overview.0.count', 0);
     });
 
     it('narrows the work order totals by status and validates it', function () {
-        WorkOrder::factory()->create(['status' => 'Pending', 'total_amount' => 100]);
-        WorkOrder::factory()->create(['status' => 'Completed', 'total_amount' => 200]);
+        $customer = Customer::factory()->create();
+        $pending = WorkOrder::factory()->for($customer)->create(['status' => 'Pending', 'total_amount' => 100]);
+        WorkOrder::factory()->for($customer)->create(['status' => 'Completed', 'total_amount' => 200]);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $pending->id, 'debit' => 100, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-02']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $pending->id, 'debit' => 0, 'credit' => 40, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-03']);
 
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/sales-dashboard?status=Pending')
             ->assertOk()
             ->assertJsonPath('data.work_orders.count', 1)
             ->assertJsonPath('data.work_orders.total_amount', 100)
+            ->assertJsonPath('data.bill_submitted_not_paid.count', 0)
+            ->assertJsonPath('data.bill_submitted_not_paid.amount', 0)
+            ->assertJsonPath('data.collection_due.count', 1)
+            ->assertJsonPath('data.collection_due.amount', 60)
             ->assertJsonCount(1, 'data.status_overview');
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.work_orders.count', 2)
+            ->assertJsonPath('data.bill_submitted_not_paid.count', 1)
+            ->assertJsonPath('data.bill_submitted_not_paid.amount', 200)
+            ->assertJsonPath('data.collection_due.count', 1)
+            ->assertJsonPath('data.collection_due.amount', 60);
 
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/sales-dashboard?status=Unknown')
@@ -1107,44 +1137,56 @@ describe('sales dashboard', function () {
         $customer = Customer::factory()->create();
         $completed = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 10000, 'status' => 'Completed']);
         $settled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 4000, 'status' => 'Completed']);
+        $billedUnpaid = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-05', 'total_amount' => 5000, 'status' => 'Completed']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'Pending']);
         WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-07-04', 'total_amount' => 9999, 'status' => 'Pending']);
         Sale::factory()->for($customer)->withTotal(4000)->create(['work_order_id' => $settled->id, 'issue_date' => '2026-05-03']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 4000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-03']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $billedUnpaid->id, 'debit' => 5000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-05']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $completed->id, 'debit' => 0, 'credit' => 2500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 0, 'credit' => 4000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-12']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $billedUnpaid->id, 'debit' => 0, 'credit' => 2000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-13']);
 
         $details = fn (string $query) => $this->actingAs($this->actor, 'sanctum')
             ->getJson("/api/accounting/reports/sales-dashboard-details?from_date=2026-05-01&to_date=2026-05-31&{$query}")
             ->assertOk();
 
         $details('card=work_orders')
-            ->assertJsonCount(3, 'data.rows')
-            ->assertJsonPath('data.totals.total_amount', 17000);
+            ->assertJsonCount(4, 'data.rows')
+            ->assertJsonPath('data.totals.total_amount', 22000);
         $details('card=work_orders&status=Pending')
             ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.totals.total_amount', 3000);
         $details('card=completed')
+            ->assertJsonCount(3, 'data.rows')
+            ->assertJsonPath('data.totals.total_amount', 19000);
+        $details('card=bill_submitted_not_paid')
             ->assertJsonCount(2, 'data.rows')
-            ->assertJsonPath('data.totals.total_amount', 14000);
-        $details('card=bill_not_submitted')
-            ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.id', $completed->id)
-            ->assertJsonPath('data.totals.total_amount', 10000)
-            ->assertJsonPath('data.totals.due_amount', 7500);
-        $details('card=outstanding_due')
+            ->assertJsonPath('data.totals.total_amount', 13000)
+            ->assertJsonPath('data.totals.billed_amount', 0)
+            ->assertJsonPath('data.totals.unbilled_amount', 13000)
+            ->assertJsonPath('data.totals.paid_amount', 2500)
+            ->assertJsonPath('data.totals.due_amount', 10500);
+        $details('card=collection_due')
             ->assertJsonCount(1, 'data.rows')
-            ->assertJsonPath('data.rows.0.id', $completed->id)
-            ->assertJsonPath('data.totals.total_amount', 10000)
-            ->assertJsonPath('data.totals.due_amount', 7500);
+            ->assertJsonPath('data.rows.0.id', $billedUnpaid->id)
+            ->assertJsonPath('data.totals.total_amount', 5000)
+            ->assertJsonPath('data.totals.billed_amount', 5000)
+            ->assertJsonPath('data.totals.unbilled_amount', 0)
+            ->assertJsonPath('data.totals.paid_amount', 2000)
+            ->assertJsonPath('data.totals.collection_due_amount', 3000);
     });
 
-    it('keeps outstanding due on completed work orders that already have a bill', function () {
+    it('keeps collection due on completed work orders that have a bill', function () {
         $customer = Customer::factory()->create();
         $billedUnpaid = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 5000, 'status' => 'Completed']);
         $unbilledUnpaid = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 4000, 'status' => 'Completed']);
         $settled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-04', 'total_amount' => 3000, 'status' => 'Completed']);
         Sale::factory()->for($customer)->withTotal(5000)->create(['work_order_id' => $billedUnpaid->id, 'issue_date' => '2026-05-02']);
         Sale::factory()->for($customer)->withTotal(3000)->create(['work_order_id' => $settled->id, 'issue_date' => '2026-05-04']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $billedUnpaid->id, 'debit' => 5000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-02']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 3000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-04']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $billedUnpaid->id, 'debit' => 0, 'credit' => 2000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $unbilledUnpaid->id, 'debit' => 0, 'credit' => 1000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-11']);
         CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $settled->id, 'debit' => 0, 'credit' => 3000, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-12']);
@@ -1152,28 +1194,57 @@ describe('sales dashboard', function () {
         $this->actingAs($this->actor, 'sanctum')
             ->getJson('/api/accounting/reports/sales-dashboard?from_date=2026-05-01&to_date=2026-05-31')
             ->assertOk()
-            ->assertJsonPath('data.bill_not_submitted.count', 1)
-            ->assertJsonPath('data.bill_not_submitted.amount', 4000)
-            ->assertJsonPath('data.outstanding_due.count', 2)
-            ->assertJsonPath('data.outstanding_due.amount', 6000)
-            ->assertJsonCount(1, 'data.bill_not_submitted_rows')
-            ->assertJsonCount(2, 'data.due_rows');
+            ->assertJsonPath('data.bill_submitted_not_paid.count', 1)
+            ->assertJsonPath('data.bill_submitted_not_paid.amount', 4000)
+            ->assertJsonPath('data.collection_due.count', 1)
+            ->assertJsonPath('data.collection_due.amount', 3000)
+            ->assertJsonCount(1, 'data.bill_submitted_not_paid_rows')
+            ->assertJsonCount(1, 'data.collection_due_rows')
+            ->assertJsonPath('data.bill_submitted_not_paid_rows.0.id', $unbilledUnpaid->id)
+            ->assertJsonPath('data.collection_due_rows.0.id', $billedUnpaid->id);
 
         $this->actingAs($this->actor, 'sanctum')
-            ->getJson('/api/accounting/reports/sales-dashboard-details?from_date=2026-05-01&to_date=2026-05-31&card=outstanding_due')
+            ->getJson('/api/accounting/reports/sales-dashboard-details?from_date=2026-05-01&to_date=2026-05-31&card=collection_due')
             ->assertOk()
-            ->assertJsonCount(2, 'data.rows')
-            ->assertJsonPath('data.totals.total_amount', 9000)
-            ->assertJsonPath('data.totals.paid_amount', 3000)
-            ->assertJsonPath('data.totals.due_amount', 6000);
+            ->assertJsonCount(1, 'data.rows')
+            ->assertJsonPath('data.rows.0.id', $billedUnpaid->id)
+            ->assertJsonPath('data.totals.total_amount', 5000)
+            ->assertJsonPath('data.totals.billed_amount', 5000)
+            ->assertJsonPath('data.totals.unbilled_amount', 0)
+            ->assertJsonPath('data.totals.paid_amount', 2000)
+            ->assertJsonPath('data.totals.due_amount', 3000)
+            ->assertJsonPath('data.totals.collection_due_amount', 3000);
 
         $this->actingAs($this->actor, 'sanctum')
-            ->getJson('/api/accounting/reports/sales-dashboard-details?from_date=2026-05-01&to_date=2026-05-31&card=bill_not_submitted')
+            ->getJson('/api/accounting/reports/sales-dashboard-details?from_date=2026-05-01&to_date=2026-05-31&card=bill_submitted_not_paid')
             ->assertOk()
             ->assertJsonCount(1, 'data.rows')
             ->assertJsonPath('data.rows.0.id', $unbilledUnpaid->id)
             ->assertJsonPath('data.totals.total_amount', 4000)
+            ->assertJsonPath('data.totals.billed_amount', 0)
+            ->assertJsonPath('data.totals.unbilled_amount', 4000)
+            ->assertJsonPath('data.totals.paid_amount', 1000)
             ->assertJsonPath('data.totals.due_amount', 3000);
+    });
+
+    it('never shows negative unbilled or collection due amounts', function () {
+        $customer = Customer::factory()->create();
+        $overbilled = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-02', 'total_amount' => 1000, 'status' => 'Completed']);
+        $overpaid = WorkOrder::factory()->for($customer)->create(['issue_date' => '2026-05-03', 'total_amount' => 2000, 'status' => 'Completed']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $overbilled->id, 'debit' => 1500, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-02']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $overbilled->id, 'debit' => 0, 'credit' => 1500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-09']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $overpaid->id, 'debit' => 2000, 'credit' => 0, 'transaction_type' => 'Invoice', 'transaction_date' => '2026-05-03']);
+        CustomerTransaction::factory()->for($customer)->create(['work_order_id' => $overpaid->id, 'debit' => 0, 'credit' => 2500, 'transaction_type' => 'Payment Received', 'transaction_date' => '2026-05-10']);
+
+        $this->actingAs($this->actor, 'sanctum')
+            ->getJson('/api/accounting/reports/sales-dashboard?from_date=2026-05-01&to_date=2026-05-31')
+            ->assertOk()
+            ->assertJsonPath('data.bill_submitted_not_paid.count', 0)
+            ->assertJsonPath('data.bill_submitted_not_paid.amount', 0)
+            ->assertJsonPath('data.collection_due.count', 0)
+            ->assertJsonPath('data.collection_due.amount', 0)
+            ->assertJsonCount(0, 'data.bill_submitted_not_paid_rows')
+            ->assertJsonCount(0, 'data.collection_due_rows');
     });
 
     it('lists the invoices behind each sales value and validates the card', function () {

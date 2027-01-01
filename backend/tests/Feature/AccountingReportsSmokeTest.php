@@ -75,7 +75,7 @@ it('loads every accounting report endpoint after the chart update', function () 
         }
     }
 
-    foreach (['work_orders', 'completed', 'bill_not_submitted', 'outstanding_due', 'sales', 'received', 'outstanding', 'largest'] as $card) {
+    foreach (['work_orders', 'completed', 'bill_submitted_not_paid', 'collection_due', 'sales', 'received', 'outstanding', 'largest'] as $card) {
         $urls[] = '/api/accounting/reports/sales-dashboard-details?'.http_build_query([
             'card' => $card,
             ...$dates,
