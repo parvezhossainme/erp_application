@@ -1095,6 +1095,7 @@ export default {
         'Opening Balance Debit Account:': 'প্রারম্ভিক ব্যালেন্সের ডেবিট হিসাব:',
         'Opening Balance Credit Account:': 'প্রারম্ভিক ব্যালেন্সের ক্রেডিট হিসাব:',
         'Opening Balance Type:': 'প্রারম্ভিক ব্যালেন্সের ধরন:',
+        'Opening Balance Account:': 'প্রারম্ভিক ব্যালেন্সের হিসাব:',
         'Payable — We owe the supplier': 'প্রদেয় — আমরা সরবরাহকারীর কাছে ঋণী',
         'Receivable — Supplier owes us': 'আদায়যোগ্য — সরবরাহকারী আমাদের কাছে ঋণী',
         'Credited to Accounts Payable; debited to Owner Capital by default, or the selected account.': 'প্রদেয় হিসাবে ক্রেডিট হয়; ডিফল্টে মালিকের মূলধন বা নির্বাচিত হিসাবে ডেবিট হয়।',

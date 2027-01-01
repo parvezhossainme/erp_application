@@ -104,12 +104,6 @@
                                                 </button>
                                             </li>
                                             <li class="menu-item">
-                                                <router-link :to="{ name: 'admin_supplier_ledger', params: { id: item.id } }"
-                                                    class="menu-link">
-                                                    {{ $t('Ledger') }}
-                                                </router-link>
-                                            </li>
-                                            <li class="menu-item">
                                                 <router-link :to="{ name: 'admin_supplier_edit', params: { id: item.id } }"
                                                     class="menu-link">
                                                     {{ $t('Edit') }}

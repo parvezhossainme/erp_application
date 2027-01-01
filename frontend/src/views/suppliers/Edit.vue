@@ -101,6 +101,25 @@
 
                                 <div class="col-md-6">
                                     <div class="form-group mb-3">
+                                        <label for="opening_balance_type">{{ $t('Opening Balance Type:') }}</label>
+                                        <select id="opening_balance_type" class="form-select"
+                                            :value="openingBalanceType" disabled>
+                                            <option value="payable">{{ $t('Payable — We owe the supplier') }}</option>
+                                            <option value="receivable">{{ $t('Receivable — Supplier owes us') }}</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="form-group mb-3">
+                                        <label>{{ $t('Opening Balance Account:') }}</label>
+                                        <input type="text" class="form-control"
+                                            :value="openingBalanceAccountName || '3110 - Owner Capital'" disabled />
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="form-group mb-3">
                                         <label>{{ $t('Current Balance:') }}</label>
                                         <input type="text" class="form-control" :value="currentBalance" disabled />
                                     </div>
@@ -154,6 +173,8 @@ const route = useRoute();
 // opening_balance is intentionally not part of the submitted form — the
 // backend does not accept it on update, only display it for reference.
 const openingBalance = ref('0.00')
+const openingBalanceType = ref('payable')
+const openingBalanceAccountName = ref('')
 const currentBalance = ref('0.00')
 
 const { form, errors, isSubmitting, submit } = useStoreForm({
@@ -195,8 +216,9 @@ const loadSupplier = async () => {
             form.contact_person_phone = supplier.contact_person_phone
             form.contact_person_email = supplier.contact_person_email
             form.active_status = supplier.active_status
-            const opening = Number(supplier.opening_balance)
-            openingBalance.value = (supplier.opening_balance_type === 'receivable' ? -opening : opening).toFixed(2)
+            openingBalance.value = Number(supplier.opening_balance).toFixed(2)
+            openingBalanceType.value = supplier.opening_balance_type || 'payable'
+            openingBalanceAccountName.value = supplier.opening_balance_account_name || ''
             currentBalance.value = Number(supplier.current_balance).toFixed(2)
         }
     } catch (e) {
