@@ -331,7 +331,7 @@ const cards = computed(() => {
             color: '#16a34a', sub: `${d.completed.count} ${t('completed')}`,
         },
         {
-            id: 'bill_submitted_not_paid', label: 'Bill Submitted But Not Paid', amount: d.bill_submitted_not_paid.amount, icon: 'fa-solid fa-hourglass-half',
+            id: 'bill_submitted_not_paid', label: 'Bill Not Submitted', amount: d.bill_submitted_not_paid.amount, icon: 'fa-solid fa-hourglass-half',
             color: '#dc2626', sub: `${d.bill_submitted_not_paid.count} ${t('work orders with unbilled amount')}`,
         },
         {

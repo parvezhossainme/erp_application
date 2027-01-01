@@ -1358,13 +1358,13 @@ class AccountReportService
      * A work order's billed amount is its active "Invoice" ledger debits and
      * its paid amount is its active "Payment Received" ledger credits, as the
      * work order collections report computes them. The two dashboard cards on
-     * completed work orders are: bill submitted but not paid = work order
-     * amount less billed amount, and total collection due = billed amount less
-     * collected amount. An invoice's paid amount is the same kind of entries
-     * carrying its invoice number. The two are reported separately and never
-     * added together, as one payment can belong to both. The status filter
-     * narrows the work order totals, status overview and every work order
-     * card (including Completed Work Orders).
+     * work orders are: bill not submitted = work order amount less billed
+     * amount (work orders with an unbilled amount), and total collection due =
+     * billed amount less collected amount. An invoice's paid amount is the
+     * same kind of entries carrying its invoice number. The two are reported
+     * separately and never added together, as one payment can belong to both.
+     * The status filter narrows the work order totals, status overview and
+     * every work order card (including Completed Work Orders).
      *
      * @return array<string, mixed>
      */
@@ -1437,10 +1437,9 @@ class AccountReportService
     /**
      * The rows behind one Sales Dashboard value, under the same filters, so
      * their totals add up to the value clicked: work orders (all, narrowed by
-     * the status filter or a status tile's status; completed; the whole
-     * work-order scope for bill submitted but not paid, matching the Work
-     * Order Collection & Due report; with a collection due) or sales invoices
-     * (all; with a payment; still outstanding; the largest).
+     * the status filter or a status tile's status; completed; with an unbilled
+     * amount; with a collection due) or sales invoices (all; with a payment;
+     * still outstanding; the largest).
      *
      * @return array{rows: array<int, array<string, mixed>>, totals: array<string, float>}
      */
@@ -1452,8 +1451,9 @@ class AccountReportService
             $completed = $scoped->where('status', 'Completed');
 
             $rows = match ($card) {
-                'work_orders', 'bill_submitted_not_paid' => $scoped,
+                'work_orders' => $scoped,
                 'completed' => $completed,
+                'bill_submitted_not_paid' => $scoped->filter(fn (array $row) => $row['unbilled_amount'] > 0),
                 'collection_due' => $scoped->filter(fn (array $row) => $row['collection_due_amount'] > 0),
             };
 

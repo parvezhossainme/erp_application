@@ -114,6 +114,8 @@ describe('automated accounts', function () {
     it('moves the automated key to the first child and keeps it on the first child for later children', function () {
         $actor = adminUser();
         $pettyCash = ChartOfAccount::where('account_number', '1110')->firstOrFail();
+        $employee = Employee::factory()->create();
+        $bank = ChartOfAccount::where('account_number', '1130')->firstOrFail();
 
         $first = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/ledger-accounts', [
@@ -124,12 +126,24 @@ describe('automated accounts', function () {
             ])
             ->assertCreated()
             ->json('data.id');
-        approvePending();
 
         expect($pettyCash->fresh()->is_transaction)->toBeFalse()
             ->and($pettyCash->fresh()->automated_key)->toBeNull()
             ->and(ChartOfAccount::find($first)->automated_key)->toBe('petty_cash')
+            ->and(ChartOfAccount::find($first)->isApproved())->toBeTrue()
             ->and(app(AutomatedAccountService::class)->accountId(AutomatedAccountService::PETTY_CASH))->toBe($first);
+
+        // The child inherits the automated key and is approved automatically,
+        // so money can be withdrawn into it without a manual approval step.
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/accounting/cash-withdraws', [
+                'credit_account_id' => $bank->id,
+                'debit_account_id' => $first,
+                'withdraw_by_emp_id' => $employee->id,
+                'withdraw_date' => today()->toDateString(),
+                'amount' => 500,
+            ])
+            ->assertCreated();
 
         $second = $this->actingAs($actor, 'sanctum')
             ->postJson('/api/ledger-accounts', [
@@ -140,7 +154,7 @@ describe('automated accounts', function () {
             ])
             ->assertCreated()
             ->json('data.id');
-        approvePending();
+        approvePending(ChartOfAccount::class);
 
         expect(ChartOfAccount::find($first)->automated_key)->toBe('petty_cash')
             ->and(ChartOfAccount::find($second)->automated_key)->toBeNull();
@@ -152,9 +166,6 @@ describe('automated accounts', function () {
 
         expect(ChartOfAccount::find($first)->automated_key)->toBeNull()
             ->and(ChartOfAccount::find($second)->automated_key)->toBe('petty_cash');
-
-        $employee = Employee::factory()->create();
-        $bank = ChartOfAccount::where('account_number', '1130')->firstOrFail();
 
         $this->actingAs($actor, 'sanctum')
             ->postJson('/api/accounting/cash-withdraws', [

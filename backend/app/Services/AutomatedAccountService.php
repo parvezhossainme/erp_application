@@ -171,9 +171,9 @@ class AutomatedAccountService
      */
     public function settings(): array
     {
-        $mapped = ChartOfAccount::query()
+        $mapped = ChartOfAccount::withTrashed()
             ->whereNotNull('automated_key')
-            ->get(['id', 'account_number', 'name', 'automated_key', 'account_type_id'])
+            ->get(['id', 'account_number', 'name', 'automated_key', 'account_type_id', 'deleted_at'])
             ->keyBy('automated_key');
 
         $typeNames = AccountType::query()->pluck('name', 'id');
@@ -181,9 +181,13 @@ class AutomatedAccountService
         $settings = [];
 
         foreach (self::DEFINITIONS as $key => $definition) {
-            $account = $mapped->get($key) ?? ChartOfAccount::query()
-                ->where('account_number', $definition['default_number'])
-                ->first(['id', 'account_number', 'name', 'account_type_id']);
+            $mapping = $mapped->get($key);
+
+            $account = $mapping
+                ? ($mapping->trashed() ? null : $mapping)
+                : ChartOfAccount::query()
+                    ->where('account_number', $definition['default_number'])
+                    ->first(['id', 'account_number', 'name', 'account_type_id']);
 
             $settings[] = [
                 'key' => $key,
@@ -210,7 +214,9 @@ class AutomatedAccountService
         return DB::transaction(function () use ($accounts) {
             $keys = array_keys(self::DEFINITIONS);
 
-            ChartOfAccount::query()
+            // Include trashed rows: the unique index covers them too, so a key
+            // left on a soft-deleted account would block reassignment.
+            ChartOfAccount::withTrashed()
                 ->whereIn('automated_key', $keys)
                 ->update([
                     'automated_key' => null,

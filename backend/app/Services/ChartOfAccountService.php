@@ -317,6 +317,9 @@ class ChartOfAccountService
 
             $oldParentId = $account->parent_id;
             $newParentId = array_key_exists('parent_id', $data) ? $data['parent_id'] : $oldParentId;
+            // Automated accounts are system-managed: they must stay approved
+            // and postable, so an edit does not send them back for approval.
+            $isAutomated = $this->ledgerPostingService->isAutomatedAccount($account);
 
             $this->ensureUpdateKeepsHierarchyRules($account, $data);
 
@@ -346,8 +349,14 @@ class ChartOfAccountService
             $account->fill($data);
 
             if ($account->isDirty()) {
-                $account->resetApproval();
-                $this->ledgerPostingService->reverse($account);
+                if (! $isAutomated) {
+                    $account->resetApproval();
+                    $this->ledgerPostingService->reverse($account);
+                } elseif ($account->isDirty('opening_date')) {
+                    // The opening-balance entry is dated by opening_date, so it
+                    // is re-posted below when the date changes.
+                    $this->ledgerPostingService->reverse($account);
+                }
             }
 
             $account->updated_by = Auth::id();
@@ -355,6 +364,10 @@ class ChartOfAccountService
 
             if ($newParent) {
                 $this->transferActivityToChild($newParent, $account);
+            }
+
+            if ($isAutomated && $account->wasChanged('opening_date')) {
+                $this->approveAutomatedAccount($account);
             }
 
             return $this->find($account->refresh());
@@ -477,6 +490,25 @@ class ChartOfAccountService
                 'automated_key' => $automatedKey,
                 'updated_by' => Auth::id(),
             ])->save();
+
+            $this->approveAutomatedAccount($child);
+        }
+    }
+
+    /**
+     * An automated account must always be approved and postable, because
+     * automatic postings resolve it directly without an approval check. A
+     * child that inherits the automated key is therefore approved right away
+     * and its opening balance is posted if no entry covers it yet.
+     */
+    private function approveAutomatedAccount(ChartOfAccount $account): void
+    {
+        if (! $account->isApproved()) {
+            $this->approvalService->approve($account);
+        }
+
+        if (! $this->ledgerPostingService->activeEntryFor($account)) {
+            $this->postOpeningBalance($account);
         }
     }
 

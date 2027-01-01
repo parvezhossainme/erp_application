@@ -972,6 +972,48 @@ describe('parent account balance rule', function () {
     });
 });
 
+describe('automated accounts', function () {
+    it('auto-approves an automated child and posts its inherited pending opening balance once', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+        $parent = ChartOfAccount::where('account_number', '1110')->firstOrFail();
+        $parent->forceFill(['opening_balance' => 750, 'approved_by' => null, 'approved_at' => null])->save();
+
+        $childId = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Petty Cash Box',
+                'parent_id' => $parent->id,
+                'is_transaction' => true,
+                'opening_balance' => 0,
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $child = ChartOfAccount::findOrFail($childId);
+
+        expect($child->automated_key)->toBe('petty_cash')
+            ->and($child->isApproved())->toBeTrue()
+            ->and((float) $child->opening_balance)->toBe(750.0)
+            ->and((float) $child->balance)->toBe(750.0)
+            ->and(AccountTransaction::query()->whereMorphedTo('source', $child)->count())->toBe(1);
+
+        assertLedgerAuditClean();
+    });
+
+    it('keeps an automated account approved when it is edited', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+        $pettyCash = ChartOfAccount::where('account_number', '1110')->firstOrFail();
+
+        $this->actingAs($actor, 'sanctum')
+            ->putJson("/api/ledger-accounts/{$pettyCash->id}", ['name' => 'Cash Box'])
+            ->assertOk();
+
+        expect($pettyCash->fresh()->name)->toBe('Cash Box')
+            ->and($pettyCash->fresh()->isApproved())->toBeTrue();
+    });
+});
+
 describe('destroy', function () {
     it('deletes an account with no transactions', function () {
         $actor = adminUser();

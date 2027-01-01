@@ -255,6 +255,7 @@ export default {
         'Custom Items': 'Custom Items',
 
         // Sales dashboard cards
+        'Bill Not Submitted': 'Bill Not Submitted',
         'Bill Submitted But Not Paid': 'Bill Submitted But Not Paid',
         'Total Collection Due': 'Total Collection Due',
         'completed work orders with unbilled amount': 'completed work orders with unbilled amount',

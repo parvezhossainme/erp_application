@@ -65,12 +65,16 @@ class AuditLedger extends Command
         foreach (AutomatedAccountService::DEFINITIONS as $key => $definition) {
             $account = $automated->account($key);
 
-            if (! $account || ! $account->canReceiveEntries()) {
+            if (! $account || ! $account->isApproved() || ! $account->canReceiveEntries()) {
                 $invalidAutomated[] = [
                     'key' => $key,
                     'account_id' => $account?->id,
                     'account_number' => $account?->account_number,
-                    'reason' => $account ? 'not postable (group, inactive or closed)' : 'missing',
+                    'reason' => match (true) {
+                        ! $account => 'missing',
+                        ! $account->isApproved() => 'not approved',
+                        default => 'not postable (group, inactive or closed)',
+                    },
                 ];
             }
         }
