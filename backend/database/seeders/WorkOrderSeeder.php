@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Customer;
+use App\Models\Quotation;
 use App\Models\WorkOrder;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -31,8 +32,12 @@ class WorkOrderSeeder extends Seeder
             ?? Customer::query()->whereKeyNot($first->id)->orderBy('id')->first()
             ?? $first;
 
+        $concernCompany = ConcernCompanySeeder::defaultCompany();
+        $signatureBy = ConcernCompanySeeder::defaultSigner($concernCompany);
+
         $workOrders = [
             [
+                'quotation_number' => 'WO-Q-2026-001',
                 'customer_id' => $first->id,
                 'work_title' => 'Software Development Project',
                 'work_order_no' => 'WO-2026-001',
@@ -43,6 +48,7 @@ class WorkOrderSeeder extends Seeder
                 'status' => 'Pending',
             ],
             [
+                'quotation_number' => 'WO-Q-2026-002',
                 'customer_id' => $second->id,
                 'work_title' => 'Web Redesign & Maintenance',
                 'work_order_no' => 'WO-2026-002',
@@ -55,10 +61,66 @@ class WorkOrderSeeder extends Seeder
         ];
 
         foreach ($workOrders as $row) {
-            WorkOrder::query()->firstOrCreate(
-                ['work_order_no' => $row['work_order_no']],
-                $row,
+            $quotationNumber = $row['quotation_number'];
+            unset($row['quotation_number']);
+
+            $quotation = Quotation::query()->firstOrCreate(
+                ['invoice_number' => $quotationNumber],
+                [
+                    'customer_id' => $row['customer_id'],
+                    'concern_company_id' => $concernCompany->id,
+                    'signature_by' => $signatureBy,
+                    'description' => $row['work_title'],
+                    'issue_date' => $row['issue_date'],
+                    'total_amount' => $row['total_amount'],
+                    'discount_amount' => 0,
+                    'vat_amount' => 0,
+                    'profit_percent' => 0,
+                    'net_total' => $row['total_amount'],
+                    'notes' => 'Sample quotation for work order '.$row['work_order_no'].'.',
+                ],
             );
+
+            $quotation->fill([
+                'concern_company_id' => $quotation->concern_company_id ?: $concernCompany->id,
+                'signature_by' => $quotation->signature_by ?: $signatureBy,
+            ]);
+
+            if ($quotation->isDirty()) {
+                $quotation->save();
+            }
+
+            if (! $quotation->items()->exists()) {
+                $quotation->items()->create([
+                    'item_name' => $row['work_title'],
+                    'description' => $row['work_title'],
+                    'count' => 1,
+                    'weight' => 1,
+                    'qty' => 1,
+                    'unit_price' => $row['total_amount'],
+                    'discount' => 0,
+                    'vat' => 0,
+                    'total_amount' => $row['total_amount'],
+                ]);
+            }
+
+            $workOrder = WorkOrder::query()->firstOrCreate(
+                ['work_order_no' => $row['work_order_no']],
+                [
+                    ...$row,
+                    'quotation_id' => $quotation->id,
+                    'concern_company_id' => $quotation->concern_company_id,
+                ],
+            );
+
+            $workOrder->fill([
+                'quotation_id' => $workOrder->quotation_id ?: $quotation->id,
+                'concern_company_id' => $workOrder->concern_company_id ?: $quotation->concern_company_id,
+            ]);
+
+            if ($workOrder->isDirty()) {
+                $workOrder->save();
+            }
         }
     }
 }

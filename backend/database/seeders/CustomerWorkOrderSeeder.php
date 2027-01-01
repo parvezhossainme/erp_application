@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Customer;
+use App\Models\Quotation;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\CustomerService;
@@ -147,6 +148,9 @@ class CustomerWorkOrderSeeder extends Seeder
 
     private function createWorkOrdersForCustomer(Customer $customer, ?int $userId, int $seq): void
     {
+        $concernCompany = ConcernCompanySeeder::defaultCompany();
+        $signatureBy = ConcernCompanySeeder::defaultSigner($concernCompany);
+
         $workOrders = [
             [
                 'work_title' => 'Supply of Structural Steel – Phase 1',
@@ -173,7 +177,44 @@ class CustomerWorkOrderSeeder extends Seeder
         ];
 
         foreach ($workOrders as $wo) {
+            $quotation = Quotation::withTrashed()->updateOrCreate(
+                ['invoice_number' => $wo['work_order_no'].'-Q'],
+                [
+                    'customer_id' => $customer->id,
+                    'concern_company_id' => $concernCompany->id,
+                    'signature_by' => $signatureBy,
+                    'description' => $wo['work_title'],
+                    'issue_date' => $wo['issue_date'],
+                    'total_amount' => $wo['total_amount'],
+                    'discount_amount' => 0,
+                    'vat_amount' => 0,
+                    'profit_percent' => 0,
+                    'net_total' => $wo['total_amount'],
+                    'notes' => 'Sample quotation for work order '.$wo['work_order_no'].'.',
+                ],
+            );
+
+            if ($quotation->trashed()) {
+                $quotation->restore();
+            }
+
+            if (! $quotation->items()->exists()) {
+                $quotation->items()->create([
+                    'item_name' => $wo['work_title'],
+                    'description' => $wo['work_title'],
+                    'count' => 1,
+                    'weight' => 1,
+                    'qty' => 1,
+                    'unit_price' => $wo['total_amount'],
+                    'discount' => 0,
+                    'vat' => 0,
+                    'total_amount' => $wo['total_amount'],
+                ]);
+            }
+
             $customer->workOrders()->create(array_merge($wo, [
+                'quotation_id' => $quotation->id,
+                'concern_company_id' => $quotation->concern_company_id,
                 'created_by' => $userId,
                 'updated_by' => $userId,
             ]));

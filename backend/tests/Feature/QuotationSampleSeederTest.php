@@ -24,6 +24,17 @@ it('seeds self-contained sample quotations idempotently', function () {
 
     $quotation = Quotation::query()->where('invoice_number', 'GEW-DEMO-2612-101')->firstOrFail();
 
+    $concernCompany = ConcernCompany::query()->find($quotation->concern_company_id);
+
     expect($quotation->items()->count())->toBe(3)
-        ->and($quotation->terms()->count())->toBe(3);
+        ->and($quotation->terms()->count())->toBe(3)
+        ->and($quotation->signature_by)->not->toBeEmpty()
+        ->and($concernCompany)->not->toBeNull()
+        ->and($concernCompany->signature_by)->not->toBeEmpty();
+
+    $quotation->update(['signature_by' => null, 'concern_company_id' => null]);
+    $this->seed(QuotationSampleSeeder::class);
+
+    expect($quotation->refresh()->signature_by)->not->toBeEmpty()
+        ->and($quotation->concern_company_id)->not->toBeNull();
 });

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\Quotation;
 use App\Models\WorkOrder;
@@ -17,7 +16,8 @@ class WorkOrderQuotationDemoSeeder extends Seeder
     public function run(): void
     {
         DB::transaction(function () {
-            $concernCompanyId = ConcernCompany::query()->orderBy('id')->value('id');
+            $concernCompany = ConcernCompanySeeder::defaultCompany();
+            $signatureBy = ConcernCompanySeeder::defaultSigner($concernCompany);
 
             $samples = [
                 [
@@ -55,8 +55,8 @@ class WorkOrderQuotationDemoSeeder extends Seeder
                     ['invoice_number' => $sample['quotation']['number']],
                     [
                         'customer_id' => $customer->id,
-                        'signature_by' => null,
-                        'concern_company_id' => $concernCompanyId,
+                        'signature_by' => $signatureBy,
+                        'concern_company_id' => $concernCompany->id,
                         'description' => $sample['quotation']['title'],
                         'issue_date' => today()->subDays(10 - $index)->toDateString(),
                         'total_amount' => $sample['quotation']['amount'],
@@ -68,11 +68,35 @@ class WorkOrderQuotationDemoSeeder extends Seeder
                     ],
                 );
 
-                WorkOrder::query()->firstOrCreate(
+                $quotation->fill([
+                    'signature_by' => $quotation->signature_by ?: $signatureBy,
+                    'concern_company_id' => $quotation->concern_company_id ?: $concernCompany->id,
+                ]);
+
+                if ($quotation->isDirty()) {
+                    $quotation->save();
+                }
+
+                if (! $quotation->items()->exists()) {
+                    $quotation->items()->create([
+                        'item_name' => $sample['quotation']['title'],
+                        'description' => $sample['quotation']['title'],
+                        'count' => 1,
+                        'weight' => 1,
+                        'qty' => 1,
+                        'unit_price' => $sample['quotation']['amount'],
+                        'discount' => 0,
+                        'vat' => 0,
+                        'total_amount' => $sample['quotation']['amount'],
+                    ]);
+                }
+
+                $workOrder = WorkOrder::query()->firstOrCreate(
                     ['work_order_no' => $sample['work_order']['number']],
                     [
                         'customer_id' => $customer->id,
                         'quotation_id' => $quotation->id,
+                        'concern_company_id' => $quotation->concern_company_id,
                         'work_title' => $sample['work_order']['title'],
                         'issue_date' => today()->subDays(8 - $index)->toDateString(),
                         'total_amount' => $sample['work_order']['amount'],
@@ -81,6 +105,15 @@ class WorkOrderQuotationDemoSeeder extends Seeder
                         'status' => $sample['work_order']['status'],
                     ],
                 );
+
+                $workOrder->fill([
+                    'quotation_id' => $workOrder->quotation_id ?: $quotation->id,
+                    'concern_company_id' => $workOrder->concern_company_id ?: $quotation->concern_company_id,
+                ]);
+
+                if ($workOrder->isDirty()) {
+                    $workOrder->save();
+                }
             }
         });
 

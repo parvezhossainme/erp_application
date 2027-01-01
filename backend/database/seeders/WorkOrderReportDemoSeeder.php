@@ -7,6 +7,7 @@ use App\Models\CompanySetting;
 use App\Models\ConcernCompany;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\Quotation;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\WorkOrder;
@@ -40,6 +41,7 @@ class WorkOrderReportDemoSeeder extends Seeder
     public function run(): void
     {
         if (WorkOrder::query()->where('work_order_no', 'WO-DEMO-001')->exists()) {
+            $this->backfillQuotationDetails();
             $this->command?->warn('Work order report demo data already exists, skipping.');
 
             return;
@@ -254,15 +256,59 @@ class WorkOrderReportDemoSeeder extends Seeder
         $mainCompanyId = CompanySetting::query()->oldest('id')->value('id');
 
         return collect(['Innovative Engineering', 'Green Traders'])
-            ->map(fn (string $name) => ConcernCompany::query()->firstOrCreate(
-                ['name' => $name],
-                [
-                    'company_setting_id' => $mainCompanyId,
-                    'is_active' => true,
-                    'signature_by' => ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'],
-                ],
-            ))
+            ->map(function (string $name) use ($mainCompanyId) {
+                $company = ConcernCompany::query()->firstOrCreate(
+                    ['name' => $name],
+                    [
+                        'company_setting_id' => $mainCompanyId,
+                        'is_active' => true,
+                        'signature_by' => ConcernCompanySeeder::DEFAULT_SIGNERS,
+                    ],
+                );
+
+                if (empty($company->signature_by)) {
+                    $company->signature_by = ConcernCompanySeeder::DEFAULT_SIGNERS;
+                    $company->save();
+                }
+
+                return $company;
+            })
             ->all();
+    }
+
+    /**
+     * Re-running this seeder on an existing demo fills in the "Quotation For"
+     * and "Signature By" fields that older versions of the seeder left empty.
+     */
+    private function backfillQuotationDetails(): void
+    {
+        $company = ConcernCompanySeeder::defaultCompany();
+        $signer = ConcernCompanySeeder::defaultSigner($company);
+
+        Quotation::query()
+            ->whereIn('invoice_number', ['WO-DEMO-Q-001', 'WO-DEMO-Q-002', 'WO-DEMO-Q-003'])
+            ->get()
+            ->each(function (Quotation $quotation) use ($company, $signer) {
+                $quotation->fill([
+                    'concern_company_id' => $quotation->concern_company_id ?: $company->id,
+                    'signature_by' => $quotation->signature_by ?: $signer,
+                ]);
+
+                if ($quotation->isDirty()) {
+                    $quotation->save();
+                }
+            });
+
+        WorkOrder::query()
+            ->whereIn('work_order_no', ['WO-DEMO-001', 'WO-DEMO-002', 'WO-DEMO-003'])
+            ->with('quotation')
+            ->get()
+            ->each(function (WorkOrder $workOrder) {
+                if (! $workOrder->concern_company_id && $workOrder->quotation?->concern_company_id) {
+                    $workOrder->concern_company_id = $workOrder->quotation->concern_company_id;
+                    $workOrder->save();
+                }
+            });
     }
 
     /**

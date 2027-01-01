@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Customer;
+use App\Models\Quotation;
 use App\Models\WorkOrder;
 use Database\Seeders\CustomerSeeder;
 use Database\Seeders\CustomerWorkOrderSeeder;
@@ -33,9 +34,16 @@ it('seeds work order demo customers with opening balances posted to the ledger a
 
     $this->seed(CustomerWorkOrderSeeder::class);
 
+    $workOrders = WorkOrder::query()->with('quotation.concernCompany')->get();
+
     expect(Customer::count())->toBe(5)
         ->and(WorkOrder::count())->toBe(10)
-        ->and(Customer::query()->whereNull('approved_at')->count())->toBe(0);
+        ->and(Customer::query()->whereNull('approved_at')->count())->toBe(0)
+        ->and($workOrders->every(fn (WorkOrder $wo) => $wo->quotation_id !== null
+            && $wo->concern_company_id !== null
+            && $wo->concern_company_id === $wo->quotation?->concern_company_id
+            && filled($wo->quotation?->signature_by)
+            && ! empty($wo->quotation?->concernCompany?->signature_by)))->toBeTrue();
 
     assertActiveEntryLines(
         Customer::query()->where('email', 'info@alnoor-trading.com')->sole(),
@@ -51,6 +59,7 @@ it('seeds work order demo customers with opening balances posted to the ledger a
 
     expect(Customer::count())->toBe(5)
         ->and(WorkOrder::count())->toBe(10)
+        ->and(Quotation::count())->toBe(10)
         ->and(ledgerBalance('1150'))->toBe(87000.0)
         ->and(ledgerBalance('3110'))->toBe(-87000.0);
 });

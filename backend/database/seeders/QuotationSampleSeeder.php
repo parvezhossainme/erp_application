@@ -135,6 +135,15 @@ class QuotationSampleSeeder extends Seeder
                     ],
                 );
 
+                $quotation->fill([
+                    'concern_company_id' => $quotation->concern_company_id ?: $concernCompany->id,
+                    'signature_by' => $quotation->signature_by ?: $sample['signature_by'],
+                ]);
+
+                if ($quotation->isDirty()) {
+                    $quotation->save();
+                }
+
                 if ($quotation->wasRecentlyCreated) {
                     $quotation->items()->createMany(collect($totals['items'])->map(function (array $line) {
                         return [

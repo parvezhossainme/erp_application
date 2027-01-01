@@ -44,7 +44,24 @@ it('runs the legacy demo seeder chain idempotently', function () {
     $this->seed(WorkOrderSeeder::class);
     $this->seed(WorkOrderSeeder::class);
 
-    expect(WorkOrder::query()->whereIn('work_order_no', ['WO-2026-001', 'WO-2026-002'])->count())->toBe(2);
+    $seededWorkOrders = WorkOrder::query()
+        ->whereIn('work_order_no', ['WO-2026-001', 'WO-2026-002'])
+        ->with('quotation.concernCompany')
+        ->get();
+
+    expect($seededWorkOrders)->toHaveCount(2)
+        ->and($seededWorkOrders->every(fn (WorkOrder $wo) => $wo->quotation_id !== null
+            && $wo->concern_company_id !== null
+            && $wo->concern_company_id === $wo->quotation?->concern_company_id
+            && filled($wo->quotation?->signature_by)
+            && ! empty($wo->quotation?->concernCompany?->signature_by)))->toBeTrue();
+
+    $workOrder = $seededWorkOrders->first();
+    $workOrder->update(['quotation_id' => null, 'concern_company_id' => null]);
+    $this->seed(WorkOrderSeeder::class);
+
+    expect($workOrder->refresh()->quotation_id)->not->toBeNull()
+        ->and($workOrder->concern_company_id)->not->toBeNull();
 
     $this->seed(EmployeeInfoSeeder::class);
     $this->seed(EmployeeInfoSeeder::class);

@@ -44,11 +44,25 @@ it('seeds work order reports with linked quotations, activity and quotation_for'
         ->and($profitability['rows'][2]['profit_amount'])->toBe(36000.0);
 
     $workOrder = WorkOrder::where('work_order_no', 'WO-DEMO-001')->firstOrFail();
+    $quotation = Quotation::where('invoice_number', 'WO-DEMO-Q-001')->firstOrFail();
+
+    expect($quotation->signature_by)->not->toBeEmpty()
+        ->and($quotation->concern_company_id)->not->toBeNull()
+        ->and($workOrder->concern_company_id)->toBe($quotation->concern_company_id);
+
     $details = $service->workOrderDetails($workOrder, null, null);
 
     expect($details['work_order']['quotation_for'])->toBe('Innovative Engineering')
         ->and($details['rows'])->toHaveCount(4)
         ->and(collect($details['rows'])->pluck('quotation_for')->unique()->all())->toBe(['Innovative Engineering']);
+
+    $quotation->update(['signature_by' => null, 'concern_company_id' => null]);
+    $workOrder->update(['concern_company_id' => null]);
+    $this->seed(WorkOrderReportDemoSeeder::class);
+
+    expect($quotation->refresh()->signature_by)->not->toBeEmpty()
+        ->and($quotation->concern_company_id)->not->toBeNull()
+        ->and($workOrder->refresh()->concern_company_id)->toBe($quotation->concern_company_id);
 
     assertTrialBalanceBalanced();
     assertLedgerAuditClean();

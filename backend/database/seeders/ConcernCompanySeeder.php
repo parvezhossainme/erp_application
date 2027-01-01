@@ -14,7 +14,7 @@ class ConcernCompanySeeder extends Seeder
      *
      * @var array<int, string>
      */
-    private const DEFAULT_SIGNERS = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
+    public const DEFAULT_SIGNERS = ['MD. Ehsanul Haque Dewan', 'MD. Sohel Rana'];
 
     /**
      * The sub-companies ("Quotation For" options), each with a sample logo so
@@ -105,6 +105,49 @@ class ConcernCompanySeeder extends Seeder
                 }
             }
         }
+    }
+
+    /**
+     * The first active concern company, creating a default one when none
+     * exists yet, so demo quotations and work orders always have a
+     * "Quotation For" company with signers configured.
+     */
+    public static function defaultCompany(): ConcernCompany
+    {
+        $company = ConcernCompany::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->first()
+            ?? ConcernCompany::query()->orderBy('sort_order')->orderBy('id')->first();
+
+        if (! $company) {
+            $company = ConcernCompany::query()->create([
+                'company_setting_id' => CompanySetting::query()->oldest('id')->value('id')
+                    ?? CompanySetting::create([])->id,
+                'name' => 'Innovative Engineering',
+                'is_active' => true,
+                'signature_by' => self::DEFAULT_SIGNERS,
+                'sort_order' => 1,
+            ]);
+        }
+
+        if (empty($company->signature_by)) {
+            $company->signature_by = self::DEFAULT_SIGNERS;
+            $company->save();
+        }
+
+        return $company;
+    }
+
+    /**
+     * The first configured signer of a concern company.
+     */
+    public static function defaultSigner(ConcernCompany $company): string
+    {
+        $signer = collect($company->signature_by ?? [])->first(fn ($name) => filled($name));
+
+        return $signer ?? self::DEFAULT_SIGNERS[0];
     }
 
     /**
