@@ -68,8 +68,8 @@ class SaleService
                 'due_date' => $data['due_date'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'attachment' => $this->attachmentService->store($data['attachment'] ?? null, 'sales'),
-                'debit_account_id' => $data['debit_account_id'] ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)?->id,
-                'credit_account_id' => $data['credit_account_id'] ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::SALES_REVENUE_NUMBER)?->id,
+                'debit_account_id' => $data['debit_account_id'] ?? $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_RECEIVABLE)?->id,
+                'credit_account_id' => $data['credit_account_id'] ?? $this->ledgerPostingService->automatedAccount(AutomatedAccountService::SALES_REVENUE)?->id,
                 'overall_discount' => $totals['overall_discount'],
                 'overall_vat' => $totals['overall_vat'],
                 'previous_advance_amount' => $advance['amount'],
@@ -115,8 +115,8 @@ class SaleService
 
             $this->attachmentService->sync($sale, $data, 'sales');
 
-            $sale->debit_account_id ??= $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)?->id;
-            $sale->credit_account_id ??= $this->ledgerPostingService->predefinedAccount(LedgerPostingService::SALES_REVENUE_NUMBER)?->id;
+            $sale->debit_account_id ??= $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_RECEIVABLE)?->id;
+            $sale->credit_account_id ??= $this->ledgerPostingService->automatedAccount(AutomatedAccountService::SALES_REVENUE)?->id;
 
             if ($totals) {
                 $sale->overall_discount = $totals['overall_discount'];

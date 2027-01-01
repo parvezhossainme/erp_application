@@ -68,7 +68,7 @@ class SupplierPaymentService
             $billAmount = (float) $data['bill_amount'];
             $bankCharge = (float) ($data['bank_charge'] ?? 0);
             $invoiceNo = $purchase?->invoice_number ?? ($data['invoice_no'] ?? null);
-            $payableId = $this->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->id;
+            $payableId = $this->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)->id;
             $debitAccountId = (int) ($data['debit_account_id'] ?? $payableId);
 
             $payment = SupplierPayment::create([
@@ -104,7 +104,7 @@ class SupplierPaymentService
                 return $this->find($payment);
             }
 
-            $settlesPayable = (int) $payment->debit_account_id === $this->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->id;
+            $settlesPayable = (int) $payment->debit_account_id === $this->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)->id;
 
             $transaction = $this->supplierTransactionService->create($payment->supplier, [
                 'transaction_type' => $settlesPayable ? 'Bill Payment' : 'Direct Payment',
@@ -152,17 +152,17 @@ class SupplierPaymentService
             'general_particular' => 'Bill Payment',
         ], [
             ['account_id' => $payment->payment_account_id, 'credit' => (float) $payment->total_amount, 'particular' => 'bill payment'],
-            ['account_id' => $payment->debit_account_id ?? $this->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->id, 'debit' => (float) $payment->bill_amount, 'particular' => 'bill payment'],
-            ['account_id' => $this->predefinedAccount(LedgerPostingService::BANK_CHARGES_NUMBER)->id, 'debit' => (float) $payment->bank_charge, 'particular' => 'bill payment bank charge'],
+            ['account_id' => $payment->debit_account_id ?? $this->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)->id, 'debit' => (float) $payment->bill_amount, 'particular' => 'bill payment'],
+            ['account_id' => $this->automatedAccount(AutomatedAccountService::BANK_CHARGES)->id, 'debit' => (float) $payment->bank_charge, 'particular' => 'bill payment bank charge'],
         ]);
     }
 
     /**
      * The request validates these accounts exist, so a missing one here is a bug.
      */
-    private function predefinedAccount(string $accountNumber): ChartOfAccount
+    private function automatedAccount(string $key): ChartOfAccount
     {
-        return $this->ledgerPostingService->predefinedAccount($accountNumber)
-            ?? throw new \RuntimeException("Predefined account {$accountNumber} is missing.");
+        return $this->ledgerPostingService->automatedAccount($key)
+            ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => $key]));
     }
 }

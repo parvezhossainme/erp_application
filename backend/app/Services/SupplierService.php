@@ -157,14 +157,14 @@ class SupplierService
     private function postOpeningBalance(Supplier $supplier): void
     {
         $amount = (float) $supplier->opening_balance;
-        $chosenAccount = $supplier->openingBalanceAccount ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
+        $chosenAccount = $supplier->openingBalanceAccount ?? $this->ledgerPostingService->automatedAccount(AutomatedAccountService::OWNER_CAPITAL);
 
         if ($amount <= 0 || ! $chosenAccount) {
             return;
         }
 
         if ($supplier->opening_balance_type === Supplier::OPENING_BALANCE_RECEIVABLE) {
-            $receivable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER);
+            $receivable = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_RECEIVABLE);
 
             if (! $receivable) {
                 return;
@@ -175,7 +175,7 @@ class SupplierService
                 ['account_id' => $chosenAccount->id, 'credit' => $amount, 'particular' => "{$amount} amt cr from {$chosenAccount->name}"],
             ];
         } else {
-            $payable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+            $payable = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE);
 
             if (! $payable) {
                 return;

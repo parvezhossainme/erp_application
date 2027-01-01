@@ -136,3 +136,13 @@ it('refuses to approve the same record twice', function () {
 
     $approval->approve($supplier);
 })->throws(ValidationException::class);
+
+it('refuses to post to a group parent account', function () {
+    $parent = ChartOfAccount::factory()->asset()->create();
+    ChartOfAccount::factory()->asset()->create(['parent_id' => $parent->id]);
+
+    $this->ledger->post(null, ['date' => '2026-03-01'], [
+        ['account_id' => $parent->id, 'debit' => 10],
+        ['account_id' => $this->cash->id, 'credit' => 10],
+    ]);
+})->throws(LogicException::class);

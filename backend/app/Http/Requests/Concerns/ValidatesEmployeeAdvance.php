@@ -5,7 +5,7 @@ namespace App\Http\Requests\Concerns;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
@@ -57,7 +57,7 @@ trait ValidatesEmployeeAdvance
             $validator,
             'payment_account_id',
             (int) $this->input('payment_account_id'),
-            [LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER],
+            [AutomatedAccountService::EMPLOYEE_ADVANCES],
         );
     }
 }

@@ -7,7 +7,7 @@ use App\Models\ChartOfAccount;
 use App\Models\Supplier;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -74,13 +74,13 @@ class StoreSupplierRequest extends FormRequest
             }
 
             $isReceivable = $this->input('opening_balance_type') === Supplier::OPENING_BALANCE_RECEIVABLE;
-            $controlNumber = $isReceivable
-                ? LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER
-                : LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER;
+            $controlKey = $isReceivable
+                ? AutomatedAccountService::ACCOUNTS_RECEIVABLE
+                : AutomatedAccountService::ACCOUNTS_PAYABLE;
 
-            $this->validateEntryAccount($validator, 'opening_balance_account_id', (int) $this->input('opening_balance_account_id'), [$controlNumber]);
+            $this->validateEntryAccount($validator, 'opening_balance_account_id', (int) $this->input('opening_balance_account_id'), [$controlKey]);
 
-            $controlAccount = resolve(LedgerPostingService::class)->predefinedAccount($controlNumber);
+            $controlAccount = resolve(AutomatedAccountService::class)->account($controlKey);
 
             if ($controlAccount && $controlAccount->id === (int) $this->input('opening_balance_account_id')) {
                 $validator->errors()->add(

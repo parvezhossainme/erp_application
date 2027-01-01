@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -84,13 +84,13 @@ class StoreSupplierTransactionRequest extends FormRequest
             }
 
             if ($this->isBillPayment() && $this->filled('payment_account_id') && ! $validator->errors()->has('payment_account_id')) {
-                $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER]);
+                $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [AutomatedAccountService::ACCOUNTS_PAYABLE]);
             }
 
             if ($this->isPurchase() && $this->filled('offset_account_id') && ! $validator->errors()->has('offset_account_id')) {
-                $this->validateEntryAccount($validator, 'offset_account_id', (int) $this->input('offset_account_id'), [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER]);
+                $this->validateEntryAccount($validator, 'offset_account_id', (int) $this->input('offset_account_id'), [AutomatedAccountService::ACCOUNTS_PAYABLE]);
 
-                $payable = resolve(LedgerPostingService::class)->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+                $payable = resolve(AutomatedAccountService::class)->account(AutomatedAccountService::ACCOUNTS_PAYABLE);
 
                 if ($payable && $payable->id === (int) $this->input('offset_account_id')) {
                     $validator->errors()->add('offset_account_id', __('The purchase account cannot be Accounts Payable.'));

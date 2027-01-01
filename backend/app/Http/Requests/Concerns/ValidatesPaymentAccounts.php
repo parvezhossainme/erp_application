@@ -4,6 +4,7 @@ namespace App\Http\Requests\Concerns;
 
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\Validator;
 
 /**
@@ -14,11 +15,11 @@ trait ValidatesPaymentAccounts
 {
     /**
      * The money must move through an open asset (cash/bank) transaction
-     * account, and the predefined accounts the double entry posts to must exist.
+     * account, and the automated accounts the double entry posts to must exist.
      *
-     * @param  array<int, string>  $requiredAccountNumbers
+     * @param  array<int, string>  $requiredAccounts
      */
-    protected function validatePaymentAccounts(Validator $validator, string $field, int $paymentAccountId, array $requiredAccountNumbers): void
+    protected function validatePaymentAccounts(Validator $validator, string $field, int $paymentAccountId, array $requiredAccounts): void
     {
         $paymentAccount = ChartOfAccount::find($paymentAccountId);
 
@@ -28,16 +29,16 @@ trait ValidatesPaymentAccounts
             $validator->errors()->add($field, __('This account cannot receive transactions (it is a group, inactive or closed).'));
         }
 
-        $this->validatePredefinedAccounts($validator, $field, $requiredAccountNumbers);
+        $this->validateAutomatedAccounts($validator, $field, $requiredAccounts);
     }
 
     /**
      * An account of any type (asset, liability, expense, ...) that must be
      * an open transaction account, e.g. either side of an internal transfer.
      *
-     * @param  array<int, string>  $requiredAccountNumbers
+     * @param  array<int, string>  $requiredAccounts
      */
-    protected function validateEntryAccount(Validator $validator, string $field, int $accountId, array $requiredAccountNumbers = []): void
+    protected function validateEntryAccount(Validator $validator, string $field, int $accountId, array $requiredAccounts = []): void
     {
         $account = ChartOfAccount::find($accountId);
 
@@ -45,17 +46,20 @@ trait ValidatesPaymentAccounts
             $validator->errors()->add($field, __('This account cannot receive transactions (it is a group, inactive or closed).'));
         }
 
-        $this->validatePredefinedAccounts($validator, $field, $requiredAccountNumbers);
+        $this->validateAutomatedAccounts($validator, $field, $requiredAccounts);
     }
 
     /**
-     * @param  array<int, string>  $requiredAccountNumbers
+     * @param  array<int, string>  $requiredAccounts
      */
-    private function validatePredefinedAccounts(Validator $validator, string $field, array $requiredAccountNumbers): void
+    private function validateAutomatedAccounts(Validator $validator, string $field, array $requiredAccounts): void
     {
-        foreach ($requiredAccountNumbers as $accountNumber) {
-            if (! ChartOfAccount::query()->where('account_number', $accountNumber)->exists()) {
-                $validator->errors()->add($field, __('The predefined account :number is missing. Run the chart of account seeder.', ['number' => $accountNumber]));
+        $service = resolve(AutomatedAccountService::class);
+
+        foreach ($requiredAccounts as $key) {
+            if (! $service->account($key)) {
+                $label = AutomatedAccountService::DEFINITIONS[$key]['label'] ?? $key;
+                $validator->errors()->add($field, __('The automated account :account is missing. Set it from Automated Accounts or run the chart of account seeder.', ['account' => $label]));
             }
         }
     }

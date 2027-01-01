@@ -7,6 +7,7 @@ use App\Models\Supplier;
 use App\Models\WorkOrder;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
+use App\Rules\PostableAccount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -48,8 +49,8 @@ class StorePurchaseRequest extends FormRequest
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx', 'max:20480'],
             // The journal entry's accounts, as on the payroll module's form; omitted
             // to use the predefined defaults.
-            'debit_account_id' => ['nullable', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', 1)->where('is_closed', 0)->whereNull('deleted_at'), 'different:credit_account_id', new Approved(ChartOfAccount::class)],
-            'credit_account_id' => ['nullable', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', 1)->where('is_closed', 0)->whereNull('deleted_at'), new Approved(ChartOfAccount::class)],
+            'debit_account_id' => ['nullable', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', 1)->where('is_closed', 0)->whereNull('deleted_at'), 'different:credit_account_id', new Approved(ChartOfAccount::class), new PostableAccount],
+            'credit_account_id' => ['nullable', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', 1)->where('is_closed', 0)->whereNull('deleted_at'), new Approved(ChartOfAccount::class), new PostableAccount],
 
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['nullable', 'integer', Rule::exists('products', 'id')->withoutTrashed()],

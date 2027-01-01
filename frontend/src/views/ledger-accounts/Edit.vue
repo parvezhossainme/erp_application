@@ -9,8 +9,22 @@
                     <div v-if="isPredefined" class="alert alert-info py-2">
                         {{ $t('This is a predefined account. Only its name, number, opening date and status can be changed.') }}
                     </div>
+                    <div v-if="isAutomated" class="alert alert-warning py-2">
+                        {{ $t('This account is used by automatic postings. Change the default account from Automated Accounts before disabling it.') }}
+                    </div>
 
                     <div class="row">
+                        <div class="col-md-12" v-if="transferBlocked">
+                            <div class="alert alert-danger py-2">
+                                {{ $t('This parent account holds {amount}. It can only transfer its balance to a transaction account with no children, so this account cannot be moved under it.', { amount: Number(parentBalance).toFixed(2) }) }}
+                            </div>
+                        </div>
+                        <div class="col-md-12" v-else-if="hasTransfer">
+                            <div class="alert alert-warning py-2">
+                                {{ $t('This parent account holds {amount}. Moving this account under it transfers that balance and ledger history to this account, and the parent becomes a group account.', { amount: Number(parentBalance).toFixed(2) }) }}
+                            </div>
+                        </div>
+
                         <!-- The type is fixed at creation time so entries already posted against
                              this account stay correctly classified. -->
                         <div class="col-md-6">
@@ -38,7 +52,7 @@
                                         {{ index === 0 ? $t('None (top-level account)') : $t('None (stay at this level)') }}
                                     </option>
                                     <option v-for="account in level.options" :key="account.id" :value="account.id">
-                                        {{ account.account_number }} {{ account.name }}
+                                        {{ optionLabel(account) }}
                                     </option>
                                 </select>
                                 <div v-if="index === 0 && errors.parent_id" class="error-msg">{{ errors.parent_id }}</div>
@@ -74,20 +88,26 @@
                         <div class="col-md-6">
                             <div class="form-check mb-2">
                                 <input type="checkbox" class="form-check-input" id="active_status"
-                                    v-model="form.active_status" />
+                                    v-model="form.active_status" :disabled="isAutomated" />
                                 <label class="form-check-label" for="active_status">{{ $t('Active') }}</label>
                             </div>
                             <div class="form-check mb-2" v-if="!isPredefined">
                                 <input type="checkbox" class="form-check-input" id="is_transaction"
-                                    v-model="form.is_transaction" />
+                                    v-model="form.is_transaction" :disabled="isAutomated || transactionLocked" />
                                 <label class="form-check-label" for="is_transaction">
                                     {{ $t('Transaction account (entries can be posted to it)') }}
                                 </label>
                                 <div v-if="errors.is_transaction" class="error-msg">{{ errors.is_transaction }}</div>
+                                <small class="text-muted" v-if="hasChildren">
+                                    {{ $t('An account with child accounts is a group account and cannot receive transactions.') }}
+                                </small>
+                                <small class="text-muted" v-else-if="transactionLocked">
+                                    {{ $t('This account has a balance; create a child account to transfer its balance before making it a group.') }}
+                                </small>
                             </div>
                             <div class="form-check mb-3" v-if="!isPredefined">
                                 <input type="checkbox" class="form-check-input" id="is_closed"
-                                    v-model="form.is_closed" />
+                                    v-model="form.is_closed" :disabled="isAutomated" />
                                 <label class="form-check-label" for="is_closed">{{ $t('Closed') }}</label>
                             </div>
                         </div>
@@ -96,7 +116,7 @@
                     <div class="row">
                         <div class="col-md-12">
                             <v-btn type="submit" class="text-none text-white mr-2" color="success" rounded="0"
-                                variant="flat" :disabled="isSubmitting" :loading="isSubmitting">
+                                variant="flat" :disabled="isSubmitting || transferBlocked" :loading="isSubmitting">
                                 <i class="fa-solid fa-check me-2"></i> {{ $t('Update') }}
                             </v-btn>
                             <v-btn class="text-none text-white" color="error" rounded="0" variant="flat"
@@ -126,8 +146,12 @@ const route = useRoute();
 const accountType = ref('')
 const accountTypeId = ref(null)
 const balance = ref(0)
+const openingBalance = ref(0)
+const hasChildren = ref(false)
 const isPredefined = ref(false)
+const isAutomated = ref(false)
 const isLoaded = ref(false)
+const initialParentId = ref('')
 
 const { form, errors, isSubmitting, submit } = useStoreForm({
     name: '',
@@ -147,6 +171,7 @@ const levels = ref([])
 // When the type has a single top-level account (e.g. "1000 Assets"), that root
 // is the implicit parent and the picker starts from its children.
 const rootAccountId = ref('')
+const rootAccount = ref(null)
 
 const fetchChildren = async (params) => {
     try {
@@ -163,6 +188,55 @@ const syncParent = () => {
     const chosen = levels.value.map((level) => level.selected).filter(Boolean)
     form.parent_id = chosen.length ? chosen[chosen.length - 1] : rootAccountId.value
 }
+
+const optionLabel = (account) => {
+    const accountBalance = Math.abs(Number(account.balance ?? 0)) || Number(account.opening_balance ?? 0)
+    const label = `${account.account_number ?? ''} ${account.name}`.trim()
+
+    return accountBalance > 0 ? `${label} (${Number(accountBalance).toFixed(2)})` : label
+}
+
+const loadedAccounts = computed(() => {
+    const accounts = new Map()
+
+    if (rootAccount.value) {
+        accounts.set(rootAccount.value.id, rootAccount.value)
+    }
+
+    levels.value.forEach((level) => level.options.forEach((account) => accounts.set(account.id, account)))
+
+    return accounts
+})
+
+const selectedParent = computed(() => loadedAccounts.value.get(Number(form.parent_id)) ?? null)
+
+// The balance a parent would transfer to this account if it were moved under it.
+const parentBalance = computed(() => {
+    const parent = selectedParent.value
+
+    if (!parent) {
+        return 0
+    }
+
+    const accountBalance = Math.abs(Number(parent.balance ?? 0))
+
+    return accountBalance > 0 ? accountBalance : Number(parent.opening_balance ?? 0)
+})
+
+// Only a change of parent triggers the transfer; the account's current parent
+// is left alone.
+const hasTransfer = computed(() => (
+    !isPredefined.value
+    && parentBalance.value > 0
+    && Number(form.parent_id) !== Number(initialParentId.value)
+))
+
+const transferBlocked = computed(() => hasTransfer.value && (hasChildren.value || !form.is_transaction))
+
+const transactionLocked = computed(() => (
+    hasChildren.value
+    || (form.is_transaction && (Math.abs(Number(balance.value)) > 0 || Number(openingBalance.value) > 0))
+))
 
 const onLevelChange = async (index) => {
     levels.value.splice(index + 1)
@@ -200,8 +274,10 @@ const buildLevels = async (typeId, parentId) => {
     const roots = await fetchChildren({ account_type_id: typeId })
 
     let parentOfLevel = null
+    rootAccount.value = null
     if (roots.length === 1 && chain[0] === roots[0].id) {
         rootAccountId.value = chain.shift()
+        rootAccount.value = roots[0]
         parentOfLevel = rootAccountId.value
     }
 
@@ -252,14 +328,18 @@ const loadAccount = async () => {
             form.name = account.name
             form.account_number = account.account_number ?? ''
             form.parent_id = account.parent_id ?? ''
+            initialParentId.value = account.parent_id ?? ''
             form.opening_date = account.opening_date
-            form.is_transaction = account.is_transaction
+            hasChildren.value = Boolean(account.has_children)
+            openingBalance.value = Number(account.opening_balance ?? 0)
+            form.is_transaction = hasChildren.value ? false : account.is_transaction
             form.is_closed = account.is_closed
             form.active_status = account.active_status
             accountType.value = account.account_type
             accountTypeId.value = account.account_type_id
             balance.value = account.balance
             isPredefined.value = account.is_predefined
+            isAutomated.value = Boolean(account.is_automated)
 
             // The API rejects these keys outright for a predefined account, so
             // they must not be sent at all.

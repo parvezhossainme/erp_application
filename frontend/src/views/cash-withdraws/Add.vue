@@ -34,8 +34,9 @@
                                         v-model="form.credit_account_id" required>
                                         <option value="" disabled>{{ $t('Select item') }}</option>
                                         <optgroup v-for="group in sourceGroups" :key="group.type" :label="$t(group.type)">
-                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} - {{ account.name }}
+                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                :disabled="!account.is_selectable">
+                                                {{ accountOptionText(account) }}
                                             </option>
                                         </optgroup>
                                     </select>
@@ -123,8 +124,9 @@ import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import EmployeeSelect from '@/components/common/EmployeeSelect.vue';
 import { useFetch } from '@/composables/useFetch';
 import { usePermission } from '@/composables/usePermission';
-import { groupAccountsByType } from '@/helpers/groupAccountsByType';
+import { accountOptionText, groupAccountsByType } from '@/helpers/accountOptions';
 import { t } from '@/i18n';
+import { automatedAccountId, fetchAutomatedAccounts } from '@/helpers/automatedAccounts';
 
 const { can } = usePermission()
 
@@ -152,11 +154,20 @@ const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFe
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
-// Cash withdrawals always go into the predefined Petty Cash account.
-const PETTY_CASH_NUMBER = '1110'
-const pettyCashAccount = computed(() => transactionAccounts.value.find((a) => a.account_number === PETTY_CASH_NUMBER))
+// Cash withdrawals always go into the configured automated Petty Cash account.
+const automatedAccounts = ref([])
+const loadAutomatedAccounts = async () => {
+    automatedAccounts.value = await fetchAutomatedAccounts()
+}
+
+const pettyCashAccount = computed(() => {
+    const id = automatedAccountId(automatedAccounts.value, 'petty_cash')
+
+    return id ? transactionAccounts.value.find((a) => a.id === id) : null
+})
 
 // The petty cash account cannot be the account the cash is withdrawn from.
 const sourceGroups = computed(() => groupAccountsByType(transactionAccounts.value.filter((a) => a.id !== pettyCashAccount.value?.id)))
@@ -198,6 +209,7 @@ const handleSubmit = async () => {
 
 onMounted(() => {
     loadTransactionAccounts()
+    loadAutomatedAccounts()
 })
 </script>
 

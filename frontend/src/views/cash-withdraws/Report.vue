@@ -27,8 +27,9 @@
                                 <label>{{ $t('Petty Cash Account') }}</label>
                                 <select class="form-select" v-model="filters.debit_account_id">
                                     <option value="">{{ $t('All Petty Cash Accounts') }}</option>
-                                    <option v-for="account in transactionAccounts" :key="account.id" :value="account.id">
-                                        {{ account.account_number }} {{ account.name }}
+                                    <option v-for="account in transactionAccountOptions" :key="account.id" :value="account.id"
+                                        :disabled="!account.is_selectable">
+                                        {{ accountOptionText(account, ' ') }}
                                     </option>
                                 </select>
                             </div>
@@ -100,6 +101,7 @@ import { toast } from 'vue3-toastify';
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import EmployeeSelect from '@/components/common/EmployeeSelect.vue';
 import { useFetch } from '@/composables/useFetch';
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions';
 import { usePrintable } from '@/composables/usePrintable';
 import { t } from '@/i18n';
 
@@ -120,7 +122,10 @@ const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFe
     account_type_id: 1, // Asset: withdrawals only move between cash/bank accounts.
     is_transaction: 1,
     active_status: 1,
+    include_groups: 1,
 })
+
+const transactionAccountOptions = computed(() => buildAccountHierarchy(transactionAccounts.value))
 
 const employeeLabel = (item) => `${item.withdraw_by_code ?? ''} - ${item.withdraw_by_name ?? ''}`
 

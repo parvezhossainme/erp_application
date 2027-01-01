@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -50,7 +50,7 @@ class StorePurchasePaymentRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             if (! $validator->errors()->has('payment_account_id')) {
-                $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER]);
+                $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [AutomatedAccountService::ACCOUNTS_PAYABLE]);
             }
 
             if ($validator->errors()->has('amount')) {

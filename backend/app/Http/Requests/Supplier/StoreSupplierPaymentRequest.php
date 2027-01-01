@@ -8,7 +8,7 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -69,8 +69,8 @@ class StoreSupplierPaymentRequest extends FormRequest
                 'payment_account_id',
                 (int) $this->input('payment_account_id'),
                 (float) $this->input('bank_charge', 0) > 0
-                    ? [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER, LedgerPostingService::BANK_CHARGES_NUMBER]
-                    : [LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER],
+                    ? [AutomatedAccountService::ACCOUNTS_PAYABLE, AutomatedAccountService::BANK_CHARGES]
+                    : [AutomatedAccountService::ACCOUNTS_PAYABLE],
             );
 
             if ($this->filled('debit_account_id')) {
@@ -79,7 +79,7 @@ class StoreSupplierPaymentRequest extends FormRequest
 
             if ($this->filled('purchase_id')) {
                 $purchase = Purchase::find($this->input('purchase_id'));
-                $payable = resolve(LedgerPostingService::class)->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER);
+                $payable = resolve(AutomatedAccountService::class)->account(AutomatedAccountService::ACCOUNTS_PAYABLE);
 
                 if ($this->filled('debit_account_id') && (int) $this->input('debit_account_id') !== $payable?->id) {
                     $validator->errors()->add('debit_account_id', __('A purchase invoice is settled through Accounts Payable; choose it as the debit account.'));

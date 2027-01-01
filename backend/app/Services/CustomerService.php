@@ -143,8 +143,8 @@ class CustomerService
     private function postOpeningBalance(Customer $customer): void
     {
         $amount = (float) $customer->opening_balance;
-        $receivable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER);
-        $capital = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
+        $receivable = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_RECEIVABLE);
+        $capital = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::OWNER_CAPITAL);
 
         if ($amount <= 0 || ! $receivable || ! $capital) {
             return;

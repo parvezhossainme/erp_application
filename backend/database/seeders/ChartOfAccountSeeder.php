@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
+use App\Services\AutomatedAccountService;
 use Illuminate\Database\Seeder;
 
 class ChartOfAccountSeeder extends Seeder
@@ -303,6 +304,30 @@ class ChartOfAccountSeeder extends Seeder
                 $parent,
                 isTransaction: true,
             );
+        }
+
+        $this->seedAutomatedKeys();
+    }
+
+    /**
+     * Assign the automated posting key to each default account when no
+     * account currently holds it, so existing custom mappings are preserved.
+     */
+    private function seedAutomatedKeys(): void
+    {
+        foreach (AutomatedAccountService::DEFINITIONS as $key => $definition) {
+            if (ChartOfAccount::withTrashed()->where('automated_key', $key)->exists()) {
+                continue;
+            }
+
+            $account = ChartOfAccount::query()
+                ->where('account_number', $definition['default_number'])
+                ->whereNull('automated_key')
+                ->first();
+
+            if ($account) {
+                $account->forceFill(['automated_key' => $key])->save();
+            }
         }
     }
 

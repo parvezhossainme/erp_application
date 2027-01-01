@@ -99,7 +99,7 @@
     "This record has already been approved.": "এই রেকর্ডটি ইতিমধ্যে অনুমোদিত হয়েছে।",
     "This salary configuration was used to generate salaries. Add a new revision with a later effective date instead.": "এই বেতন কনফিগারেশন দিয়ে বেতন তৈরি করা হয়েছে। এর পরিবর্তে পরবর্তী কার্যকর তারিখসহ একটি নতুন সংস্করণ যোগ করুন।",
     "Select the new designation for a promotion or demotion.": "পদোন্নতি বা পদাবনতির জন্য নতুন পদবি নির্বাচন করুন।",
-    "A later salary revision exists, so this one is kept as salary history and cannot be changed.":"এর পরে নতুন বেতন সংস্করণ আছে, তাই এটি বেতন ইতিহাস হিসেবে সংরক্ষিত এবং পরিবর্তন করা যাবে না।",
+    "A later salary revision exists, so this one is kept as salary history and cannot be changed.": "এর পরে নতুন বেতন সংস্করণ আছে, তাই এটি বেতন ইতিহাস হিসেবে সংরক্ষিত এবং পরিবর্তন করা যাবে না।",
     "This salary is already cancelled.": "এই বেতনটি ইতিমধ্যে বাতিল করা হয়েছে।",
     "This supplier has ledger transactions or purchases and cannot be deleted.": "এই সরবরাহকারীর লেজার লেনদেন বা ক্রয় আছে, তাই মুছে ফেলা যাবে না।",
     "This transaction has already been reversed.": "এই লেনদেনটি ইতিমধ্যে রিভার্স করা হয়েছে।",
@@ -173,5 +173,17 @@
     "Profile updated successfully.": "প্রোফাইল সফলভাবে আপডেট হয়েছে।",
     "Password changed successfully. Other devices have been signed out.": "পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে। অন্য সব ডিভাইস থেকে লগআউট করা হয়েছে।",
     "The current password is incorrect.": "বর্তমান পাসওয়ার্ড সঠিক নয়।",
-    "The invoice total must be greater than zero. Please enter the unit price.": "ইনভয়েসের মোট পরিমাণ শূন্যের বেশি হতে হবে। অনুগ্রহ করে একক মূল্য লিখুন।"
+    "The invoice total must be greater than zero. Please enter the unit price.": "ইনভয়েসের মোট পরিমাণ শূন্যের বেশি হতে হবে। অনুগ্রহ করে একক মূল্য লিখুন।",
+    "Automated accounts updated successfully.": "স্বয়ংক্রিয় অ্যাকাউন্টগুলো সফলভাবে আপডেট হয়েছে।",
+    "A child of an automated account must be a transaction account.": "স্বয়ংক্রিয় অ্যাকাউন্টের সন্তান অবশ্যই একটি ট্রানজ্যাকশন অ্যাকাউন্ট হতে হবে।",
+    "A child of an automated account must be a transaction account with no children.": "স্বয়ংক্রিয় অ্যাকাউন্টের সন্তান অবশ্যই সন্তানবিহীন একটি ট্রানজ্যাকশন অ্যাকাউন্ট হতে হবে।",
+    "This account is used by automatic postings. Change the default account from Automated Accounts before disabling it.": "এই অ্যাকাউন্টটি স্বয়ংক্রিয় পোস্টিংয়ে ব্যবহৃত হয়। নিষ্ক্রিয় করার আগে Automated Accounts থেকে ডিফল্ট অ্যাকাউন্ট পরিবর্তন করুন।",
+    "This account is used by automatic postings and cannot be deleted.": "এই অ্যাকাউন্টটি স্বয়ংক্রিয় পোস্টিংয়ে ব্যবহৃত হয় এবং মুছে ফেলা যাবে না।",
+    "The automated account :account is missing. Set it from Automated Accounts or run the chart of account seeder.": "স্বয়ংক্রিয় অ্যাকাউন্ট :account পাওয়া যায়নি। Automated Accounts থেকে সেট করুন অথবা চার্ট অফ অ্যাকাউন্ট সিডার চালান।",
+    "The automated Petty Cash account is missing. Set it from Automated Accounts.": "স্বয়ংক্রিয় Petty Cash অ্যাকাউন্ট পাওয়া যায়নি। Automated Accounts থেকে সেট করুন।",
+    "The debit account must be the configured Petty Cash account.": "ডেবিট অ্যাকাউন্ট অবশ্যই কনফিগার করা Petty Cash অ্যাকাউন্ট হতে হবে।",
+    "Unknown automated account key: :key.": "অজানা স্বয়ংক্রিয় অ্যাকাউন্ট কী: :key।",
+    "Each automated account must be a different account.": "প্রতিটি স্বয়ংক্রিয় অ্যাকাউন্ট আলাদা অ্যাকাউন্ট হতে হবে।",
+    "The automated account :key is missing. Set it from Automated Accounts.": "স্বয়ংক্রিয় অ্যাকাউন্ট :key পাওয়া যায়নি। Automated Accounts থেকে সেট করুন।",
+    "An automated account cannot be moved under another automated account.": "একটি স্বয়ংক্রিয় অ্যাকাউন্ট অন্য একটি স্বয়ংক্রিয় অ্যাকাউন্টের অধীনে সরানো যাবে না।"
 }

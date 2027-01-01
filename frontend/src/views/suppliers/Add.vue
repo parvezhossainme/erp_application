@@ -122,8 +122,9 @@
                                             v-model="form.opening_balance_account_id"
                                             :required="form.supplier_type === 'service'">
                                             <optgroup v-for="group in accountGroups" :key="group.type" :label="$t(group.type)">
-                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                    {{ account.account_number }} - {{ account.name }}
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                    :disabled="!account.is_selectable">
+                                                    {{ accountOptionText(account) }}
                                                 </option>
                                             </optgroup>
                                         </select>
@@ -175,7 +176,8 @@
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import { useFetch } from '@/composables/useFetch';
 import { useStoreForm } from '@/composables/useStoreForm';
-import { groupAccountsByType } from '@/helpers/groupAccountsByType';
+import { accountOptionText, groupAccountsByType } from '@/helpers/accountOptions';
+import { automatedAccountId, fetchAutomatedAccounts } from '@/helpers/automatedAccounts';
 import { setToast } from "@/helpers/toast";
 import { useRouter } from 'vue-router';
 
@@ -200,39 +202,40 @@ const { form, errors, isSubmitting, submit } = useStoreForm({
 
 // The control account of the active side is the automatic other leg, so it is
 // not offered as the counterpart account.
-const ACCOUNTS_PAYABLE_NUMBER = '2110'
-const ACCOUNTS_RECEIVABLE_NUMBER = '1150'
-const OWNER_CAPITAL_NUMBER = '3110'
+const automatedAccounts = ref([])
+const loadAutomatedAccounts = async () => {
+    automatedAccounts.value = await fetchAutomatedAccounts()
+}
 
 const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', {
     approved: 1,
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
-const excludedControlAccount = computed(() => (
-    form.opening_balance_type === 'receivable' ? ACCOUNTS_RECEIVABLE_NUMBER : ACCOUNTS_PAYABLE_NUMBER
+const excludedControlAccountId = computed(() => automatedAccountId(
+    automatedAccounts.value,
+    form.opening_balance_type === 'receivable' ? 'accounts_receivable' : 'accounts_payable',
 ))
 
 const accountGroups = computed(() => groupAccountsByType(
-    accounts.value.filter((a) => a.account_number !== excludedControlAccount.value),
+    accounts.value.filter((a) => a.id !== excludedControlAccountId.value),
 ))
 
-const ownerCapitalAccountId = computed(() => (
-    accounts.value.find((a) => a.account_number === OWNER_CAPITAL_NUMBER)?.id ?? ''
-))
+const ownerCapitalAccountId = computed(() => automatedAccountId(automatedAccounts.value, 'owner_capital') ?? '')
 
 watch(() => form.opening_balance_type, () => {
     const selected = accounts.value.find((a) => a.id === form.opening_balance_account_id)
 
-    if (!selected || selected.account_number === excludedControlAccount.value) {
+    if (!selected || selected.id === excludedControlAccountId.value) {
         form.opening_balance_account_id = ownerCapitalAccountId.value
     }
 })
 
 onMounted(async () => {
-    await loadAccounts()
+    await Promise.all([loadAccounts(), loadAutomatedAccounts()])
 
     if (!form.opening_balance_account_id) {
         form.opening_balance_account_id = ownerCapitalAccountId.value

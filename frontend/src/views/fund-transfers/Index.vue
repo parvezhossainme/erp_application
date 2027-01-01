@@ -18,8 +18,9 @@
                             <div class="col-md-2">
                                 <select class="form-select" v-model="filters.account_id">
                                     <option value="">{{ $t('All Accounts') }}</option>
-                                    <option v-for="account in transactionAccounts" :key="account.id" :value="account.id">
-                                        {{ account.account_number }} {{ account.name }}
+                                    <option v-for="account in transactionAccountOptions" :key="account.id" :value="account.id"
+                                        :disabled="!account.is_selectable">
+                                        {{ accountOptionText(account, ' ') }}
                                     </option>
                                 </select>
                             </div>
@@ -136,6 +137,7 @@ import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import { useApproval } from '@/composables/useApproval';
 import { usePermanentDelete } from '@/composables/usePermanentDelete';
 import { useFetch } from '@/composables/useFetch';
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions';
 import { usePaginatedFetch } from '@/composables/usePaginatedFetch';
 import { usePermission } from '@/composables/usePermission';
 import { t } from '@/i18n';
@@ -161,7 +163,10 @@ const {
 const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFetch('/api/ledger-accounts/options', {
     is_transaction: 1,
     active_status: 1,
+    include_groups: 1,
 })
+
+const transactionAccountOptions = computed(() => buildAccountHierarchy(transactionAccounts.value))
 
 watch(() => [filters.search, filters.account_id, filters.from_date, filters.to_date], fetchData)
 

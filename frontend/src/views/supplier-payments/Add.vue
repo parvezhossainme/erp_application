@@ -19,8 +19,9 @@
                                     <select id="payment_account_id" class="form-control input-height"
                                         v-model="form.payment_account_id" required>
                                         <option value="" disabled>{{ $t('Select item') }}</option>
-                                        <option v-for="account in creditAccounts" :key="account.id" :value="account.id">
-                                            {{ account.account_number }} - {{ account.name }}
+                                        <option v-for="account in creditAccountOptions" :key="account.id" :value="account.id"
+                                            :disabled="!account.is_selectable">
+                                            {{ accountOptionText(account) }}
                                         </option>
                                     </select>
                                     <div v-if="errors.payment_account_id" class="error-msg">{{ errors.payment_account_id }}</div>
@@ -39,8 +40,9 @@
                                         v-model="form.debit_account_id" :disabled="!!form.purchase_id" required>
                                         <option value="" disabled>{{ $t('Select item') }}</option>
                                         <optgroup v-for="group in debitAccountGroups" :key="group.type" :label="$t(group.type)">
-                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} - {{ account.name }}
+                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                :disabled="!account.is_selectable">
+                                                {{ accountOptionText(account) }}
                                             </option>
                                         </optgroup>
                                     </select>
@@ -198,9 +200,10 @@ import { toast } from 'vue3-toastify';
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import { useFetch } from '@/composables/useFetch';
 import { usePermission } from '@/composables/usePermission';
-import { groupAccountsByType } from '@/helpers/groupAccountsByType';
+import { accountOptionText, buildAccountHierarchy, groupAccountsByType } from '@/helpers/accountOptions';
 import { objectToFormData } from '@/helpers/objectToFormData';
 import { t } from '@/i18n';
+import { automatedAccountId, fetchAutomatedAccounts } from '@/helpers/automatedAccounts';
 
 const { can } = usePermission()
 
@@ -234,10 +237,16 @@ const { items: creditAccounts, fetchData: loadCreditAccounts } = useFetch('/api/
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
-// Accounts Payable, as seeded by the backend; the default debit side of a bill payment.
-const ACCOUNTS_PAYABLE_NUMBER = '2110'
+const creditAccountOptions = computed(() => buildAccountHierarchy(creditAccounts.value))
+
+// Accounts Payable from the automated accounts mapping; the default debit side of a bill payment.
+const automatedAccounts = ref([])
+const loadAutomatedAccounts = async () => {
+    automatedAccounts.value = await fetchAutomatedAccounts()
+}
 
 // The debit side can be any open transaction account other than the credit account.
 const { items: debitAccounts, fetchData: loadDebitAccounts } = useFetch('/api/ledger-accounts/options', {
@@ -245,9 +254,14 @@ const { items: debitAccounts, fetchData: loadDebitAccounts } = useFetch('/api/le
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
-const payableAccount = computed(() => debitAccounts.value.find((a) => a.account_number === ACCOUNTS_PAYABLE_NUMBER))
+const payableAccount = computed(() => {
+    const id = automatedAccountId(automatedAccounts.value, 'accounts_payable')
+
+    return id ? debitAccounts.value.find((a) => a.id === id) : null
+})
 const debitAccountGroups = computed(() => groupAccountsByType(debitAccounts.value.filter((a) => a.id !== form.payment_account_id)))
 
 const defaultDebitAccount = () => {
@@ -351,6 +365,7 @@ onMounted(() => {
     loadCreditAccounts()
     loadDebitAccounts()
     loadSuppliers()
+    loadAutomatedAccounts()
 })
 </script>
 

@@ -2,14 +2,15 @@
 
 import axios from 'axios'
 import { intlLocale } from '@/i18n'
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions'
 
 // Open cash/bank accounts that advances and salaries are paid from (or repaid into).
 export const fetchPaymentAccounts = async () => {
     const { data } = await axios.get('/api/hr/payment-accounts')
-    return data.success ? data.data : []
+    return buildAccountHierarchy(data.success ? data.data : [])
 }
 
-export const accountLabel = (account) => `${account.account_number} - ${account.name}`
+export const accountLabel = (account) => accountOptionText(account)
 
 // Labels for the salary revision fields named in field changes and the edit log.
 export const SALARY_FIELD_LABELS = {

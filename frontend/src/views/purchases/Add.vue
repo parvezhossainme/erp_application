@@ -88,8 +88,9 @@
                                         <select id="debit_account_id" class="form-control" v-model="form.debit_account_id">
                                             <option value="">{{ $t('Default (Inventory / Purchases by type)') }}</option>
                                             <optgroup v-for="group in debitAccountGroups" :key="group.type" :label="$t(group.type)">
-                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                    {{ account.account_number }} - {{ account.name }}
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                    :disabled="!account.is_selectable">
+                                                    {{ accountOptionText(account) }}
                                                 </option>
                                             </optgroup>
                                         </select>
@@ -104,8 +105,9 @@
                                         <select id="credit_account_id" class="form-control" v-model="form.credit_account_id">
                                             <option value="">{{ $t('Default (Accounts Payable)') }}</option>
                                             <optgroup v-for="group in creditAccountGroups" :key="group.type" :label="$t(group.type)">
-                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                    {{ account.account_number }} - {{ account.name }}
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                    :disabled="!account.is_selectable">
+                                                    {{ accountOptionText(account) }}
                                                 </option>
                                             </optgroup>
                                         </select>
@@ -156,7 +158,7 @@ import InvoiceLineItems, { emptyInvoiceItem, SELECT_PRODUCT } from '@/components
 import WorkOrderOptionSelect from '@/components/common/WorkOrderOptionSelect.vue';
 import { useFetch } from '@/composables/useFetch';
 import { useStoreForm } from '@/composables/useStoreForm';
-import { groupAccountsByType } from '@/helpers/groupAccountsByType';
+import { accountOptionText, groupAccountsByType } from '@/helpers/accountOptions';
 import { setToast } from "@/helpers/toast";
 import { t } from '@/i18n';
 import { useRouter } from 'vue-router';
@@ -192,6 +194,7 @@ const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accou
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
 const debitAccountGroups = computed(() => groupAccountsByType(accounts.value.filter((account) => account.id !== form.credit_account_id)))

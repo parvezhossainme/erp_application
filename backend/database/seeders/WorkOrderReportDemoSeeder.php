@@ -14,6 +14,7 @@ use App\Models\WorkOrder;
 use App\Services\ApprovalService;
 use App\Services\CustomerService;
 use App\Services\IncomeExpenseTransactionService;
+use App\Services\LedgerPostingService;
 use App\Services\ProductService;
 use App\Services\PurchaseService;
 use App\Services\QuotationService;
@@ -62,7 +63,7 @@ class WorkOrderReportDemoSeeder extends Seeder
             $products = $this->seedProducts();
 
             $cash = $this->account('1110');
-            $bank = $this->account('1130');
+            $bank = $this->bankAccount();
 
             $samples = [
                 [
@@ -382,6 +383,34 @@ class WorkOrderReportDemoSeeder extends Seeder
         }
 
         return $products;
+    }
+
+    /**
+     * A bank account that can receive postings: Bank Accounts (1130) when it
+     * is still a leaf, otherwise its first transaction child such as the
+     * Demo Bank created by AccountingDemoSeeder.
+     */
+    private function bankAccount(): int
+    {
+        $bank = ChartOfAccount::query()
+            ->where('account_number', LedgerPostingService::BANK_ACCOUNTS_NUMBER)
+            ->firstOrFail();
+
+        if ($bank->canReceiveEntries()) {
+            return $bank->id;
+        }
+
+        $child = $bank->children()
+            ->orderBy('account_number')
+            ->orderBy('id')
+            ->get()
+            ->first(fn (ChartOfAccount $account) => $account->canReceiveEntries());
+
+        if (! $child) {
+            throw new \RuntimeException('No transaction bank account is available for the demo data. Seed a child account under Bank Accounts (1130).');
+        }
+
+        return $child->id;
     }
 
     private function account(string $accountNumber): int

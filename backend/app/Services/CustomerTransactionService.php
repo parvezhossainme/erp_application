@@ -105,8 +105,8 @@ class CustomerTransactionService
         }
 
         $amount = (float) $transaction->credit;
-        $receivable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)
-            ?? throw new \RuntimeException('Predefined account '.LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER.' is missing.');
+        $receivable = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_RECEIVABLE)
+            ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::ACCOUNTS_RECEIVABLE]));
 
         $entry = $this->ledgerPostingService->post($transaction, [
             'tr_no' => $transaction->invoice_no,

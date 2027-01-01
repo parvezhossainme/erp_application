@@ -28,6 +28,8 @@ use Illuminate\Validation\ValidationException;
  */
 class AccountReportService
 {
+    public function __construct(private readonly AutomatedAccountService $automatedAccounts) {}
+
     /**
      * One account's lines between two dates, with the balance brought
      * forward and a running balance (debit minus credit, labelled Dr/Cr).
@@ -343,7 +345,7 @@ class AccountReportService
      */
     private function inventoryPurchases(?string $fromDate, ?string $toDate): float
     {
-        $accountIds = $this->accountTree(LedgerPostingService::INVENTORY_NUMBER)->modelKeys();
+        $accountIds = $this->automatedTreeIds(AutomatedAccountService::INVENTORY);
 
         if (! $accountIds) {
             return 0.0;
@@ -418,13 +420,17 @@ class AccountReportService
         $effectiveFrom = $fromDate ?? $dates->first();
         $effectiveTo = $toDate ?? $dates->last();
 
-        $receivableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER)->value('id');
-        $payableId = ChartOfAccount::query()->where('account_number', LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)->value('id');
+        $receivableIds = $this->automatedTreeIds(AutomatedAccountService::ACCOUNTS_RECEIVABLE);
+        $payableIds = $this->automatedTreeIds(AutomatedAccountService::ACCOUNTS_PAYABLE);
         $currentAssets = $this->currentAssetAccounts();
 
         $balances = $this->netByAccount(fn (Builder $query) => $query->whereIn(
             'account_transaction_details.chart_of_account_id',
-            array_filter([$receivableId, $payableId, ...array_map(fn (array $row) => $row['account']->id, $currentAssets)]),
+            array_values(array_unique([
+                ...$receivableIds,
+                ...$payableIds,
+                ...array_map(fn (array $row) => $row['account']->id, $currentAssets),
+            ])),
         ));
 
         $accounts = collect($currentAssets)->map(fn (array $row) => [
@@ -466,8 +472,8 @@ class AccountReportService
             'to_date' => $effectiveTo,
             'total_sales' => round((float) $totalSales, 2),
             'total_purchase' => round((float) $totalPurchase, 2),
-            'total_receivable' => (float) ($balances[$receivableId] ?? 0),
-            'total_payable' => -(float) ($balances[$payableId] ?? 0),
+            'total_receivable' => round(array_sum(array_map(fn (int $id) => (float) ($balances[$id] ?? 0), $receivableIds)), 2),
+            'total_payable' => round(-array_sum(array_map(fn (int $id) => (float) ($balances[$id] ?? 0), $payableIds)), 2),
             'accounts_balance' => round($accounts->sum('balance'), 2),
             'accounts' => $accounts->values()->all(),
             'activity_summary' => $activity,
@@ -603,7 +609,7 @@ class AccountReportService
 
         $walk = function (int $parentId, int $depth) use (&$walk, &$ordered, $byParent): void {
             foreach ($byParent->get($parentId, collect()) as $account) {
-                if ($account->is_transaction && $account->active_status) {
+                if ($account->is_transaction && $account->active_status && ! $byParent->has($account->id)) {
                     $ordered[] = ['account' => $account, 'depth' => $depth];
                 }
 
@@ -623,10 +629,26 @@ class AccountReportService
      */
     private function accountTree(string $accountNumber): EloquentCollection
     {
+        $rootId = ChartOfAccount::query()
+            ->where('account_number', $accountNumber)
+            ->orderBy('account_number')
+            ->orderBy('id')
+            ->value('id');
+
+        return $rootId ? $this->accountTreeById((int) $rootId) : new EloquentCollection;
+    }
+
+    /**
+     * An account and all of its descendants, by account id.
+     *
+     * @return EloquentCollection<int, ChartOfAccount>
+     */
+    private function accountTreeById(int $accountId): EloquentCollection
+    {
         $fields = ['id', 'name', 'account_number', 'parent_id', 'is_transaction', 'active_status'];
 
         $accounts = ChartOfAccount::query()
-            ->where('account_number', $accountNumber)
+            ->whereKey($accountId)
             ->orderBy('account_number')
             ->orderBy('id')
             ->get($fields);
@@ -643,6 +665,41 @@ class AccountReportService
         }
 
         return $accounts;
+    }
+
+    /**
+     * The ids of the configured automated account and its descendants. When
+     * the mapping points inside its default control tree (e.g. one Petty Cash
+     * child under 1110), the whole control tree is summed so reports include
+     * all children.
+     *
+     * @return array<int, int>
+     */
+    private function automatedTreeIds(string $key): array
+    {
+        $account = $this->automatedAccounts->account($key);
+
+        if (! $account) {
+            return [];
+        }
+
+        $defaultNumber = AutomatedAccountService::DEFINITIONS[$key]['default_number'] ?? null;
+        $root = $account;
+        $current = $account;
+        $seen = [];
+
+        while ($current && ! isset($seen[$current->id])) {
+            $seen[$current->id] = true;
+
+            if ($defaultNumber && $current->account_number === $defaultNumber) {
+                $root = $current;
+                break;
+            }
+
+            $current = $current->parent_id ? ChartOfAccount::query()->find($current->parent_id) : null;
+        }
+
+        return $this->accountTreeById((int) $root->id)->modelKeys();
     }
 
     /**

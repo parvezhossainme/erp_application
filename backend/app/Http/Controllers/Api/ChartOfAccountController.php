@@ -7,16 +7,18 @@ use App\Http\Requests\ChartOfAccount\StoreChartOfAccountRequest;
 use App\Http\Requests\ChartOfAccount\UpdateChartOfAccountRequest;
 use App\Http\Resources\ChartOfAccountResource;
 use App\Http\Responses\ApiResponse;
-use App\Models\AccountType;
 use App\Models\ChartOfAccount;
+use App\Services\AutomatedAccountService;
 use App\Services\ChartOfAccountService;
-use App\Services\LedgerPostingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ChartOfAccountController extends Controller
 {
-    public function __construct(private readonly ChartOfAccountService $accountService) {}
+    public function __construct(
+        private readonly ChartOfAccountService $accountService,
+        private readonly AutomatedAccountService $automatedAccounts,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -56,6 +58,7 @@ class ChartOfAccountController extends Controller
             $request->filled('is_transaction') ? $request->boolean('is_transaction') : null,
             $request->filled('is_closed') ? $request->boolean('is_closed') : null,
             $request->filled('approved') ? $request->boolean('approved') : null,
+            $request->boolean('include_groups'),
         ));
     }
 
@@ -66,17 +69,7 @@ class ChartOfAccountController extends Controller
      */
     public function paymentAccounts(): JsonResponse
     {
-        $accounts = ChartOfAccount::query()
-            ->ofType(AccountType::ASSET)
-            ->active()
-            ->approved()
-            ->where('is_transaction', true)
-            ->where('is_closed', false)
-            ->whereNot('account_number', LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER)
-            ->orderBy('account_number')
-            ->get(['id', 'account_number', 'name']);
-
-        return ApiResponse::success($accounts);
+        return ApiResponse::success($this->accountService->paymentAccountOptions());
     }
 
     /**
@@ -96,10 +89,23 @@ class ChartOfAccountController extends Controller
             )
             ->active()
             ->where('is_closed', false)
+            ->with('accountType:id,normal_balance')
             ->withExists('children as has_children')
+            ->withLedgerTotals()
             ->orderBy('account_number')
             ->orderBy('name')
-            ->get(['id', 'account_type_id', 'parent_id', 'account_number', 'name', 'is_transaction']);
+            ->get(['id', 'account_type_id', 'parent_id', 'account_number', 'name', 'opening_balance', 'is_transaction'])
+            ->map(fn (ChartOfAccount $account) => [
+                'id' => $account->id,
+                'account_type_id' => $account->account_type_id,
+                'parent_id' => $account->parent_id,
+                'account_number' => $account->account_number,
+                'name' => $account->name,
+                'is_transaction' => (bool) $account->is_transaction,
+                'has_children' => (bool) $account->has_children,
+                'balance' => $account->balance,
+                'opening_balance' => (float) $account->opening_balance,
+            ]);
 
         return ApiResponse::success($accounts);
     }
@@ -132,6 +138,10 @@ class ChartOfAccountController extends Controller
 
     public function destroy(ChartOfAccount $ledger_account): JsonResponse
     {
+        if ($this->automatedAccounts->isAutomatedAccount($ledger_account)) {
+            return ApiResponse::error(__('This account is used by automatic postings and cannot be deleted.'), 422);
+        }
+
         if (! $ledger_account->canBeDeleted()) {
             return ApiResponse::error(__('This account is predefined, has child accounts, or has transactions posted against it and cannot be deleted.'), 422);
         }

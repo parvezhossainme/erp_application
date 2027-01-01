@@ -7,9 +7,11 @@ use App\Models\IncomeExpenseTransaction;
 use App\Models\Sale;
 use App\Models\SupplierTransaction;
 use App\Models\User;
+use App\Rules\PostableAccount;
 use App\Services\AccountReportService;
 use App\Services\LedgerPostingService;
 use Database\Seeders\ChartOfAccountSeeder;
+use Illuminate\Support\Facades\Validator;
 
 describe('index', function () {
     it('returns 401 when no token is provided', function () {
@@ -99,7 +101,8 @@ describe('options', function () {
         $response->assertOk()
             ->assertJsonCount(21, 'data')
             ->assertExactJsonStructure(['success', 'message', 'code', 'data' => ['*' => [
-                'id', 'account_number', 'name', 'account_type_id', 'account_type', 'is_transaction', 'is_closed',
+                'id', 'account_number', 'name', 'account_type_id', 'account_type', 'parent_id',
+                'sibling_level', 'is_transaction', 'is_closed', 'has_children', 'is_selectable',
             ]]])
             ->assertJsonPath('data.0', [
                 'id' => $account->id,
@@ -107,8 +110,12 @@ describe('options', function () {
                 'name' => 'Petty Cash',
                 'account_type_id' => AccountType::ASSET,
                 'account_type' => 'Asset',
+                'parent_id' => null,
+                'sibling_level' => 0,
                 'is_transaction' => true,
                 'is_closed' => true,
+                'has_children' => false,
+                'is_selectable' => false,
             ]);
     });
 
@@ -145,6 +152,121 @@ describe('options', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $child->id);
+    });
+
+    it('includes ancestor groups as non-selectable rows when include_groups is requested', function () {
+        $actor = adminUser();
+        $root = ChartOfAccount::factory()->asset()->group()->create(['account_number' => '1000', 'name' => 'Assets']);
+        $group = ChartOfAccount::factory()->asset()->group()->create([
+            'parent_id' => $root->id,
+            'account_number' => '1100',
+            'name' => 'Current Assets',
+        ]);
+        $leaf = ChartOfAccount::factory()->asset()->create([
+            'parent_id' => $group->id,
+            'account_number' => '1110',
+            'name' => 'Petty Cash',
+        ]);
+        ChartOfAccount::factory()->expense()->create();
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->getJson('/api/ledger-accounts/options?account_type_id='.AccountType::ASSET.'&is_transaction=1&include_groups=1')
+            ->assertOk()
+            ->assertJsonCount(3, 'data');
+
+        $rows = collect($response->json('data'))->keyBy('id');
+
+        expect($rows[$root->id]['is_selectable'])->toBeFalse()
+            ->and($rows[$root->id]['has_children'])->toBeTrue()
+            ->and($rows[$root->id]['sibling_level'])->toBe(0)
+            ->and($rows[$group->id]['is_selectable'])->toBeFalse()
+            ->and($rows[$group->id]['parent_id'])->toBe($root->id)
+            ->and($rows[$group->id]['sibling_level'])->toBe(1)
+            ->and($rows[$leaf->id]['is_selectable'])->toBeTrue()
+            ->and($rows[$leaf->id]['parent_id'])->toBe($group->id)
+            ->and($rows[$leaf->id]['sibling_level'])->toBe(2);
+    });
+
+    it('returns bank payment accounts with their group ancestors', function () {
+        $actor = adminUser();
+        $root = ChartOfAccount::factory()->asset()->group()->create(['account_number' => '1000', 'name' => 'Assets']);
+        $group = ChartOfAccount::factory()->asset()->group()->create([
+            'parent_id' => $root->id,
+            'account_number' => '1100',
+            'name' => 'Current Assets',
+        ]);
+        $bank = ChartOfAccount::factory()->asset()->create([
+            'parent_id' => $group->id,
+            'account_number' => '1130',
+            'name' => 'Bank Accounts',
+        ]);
+        $advance = ChartOfAccount::factory()->asset()->create([
+            'parent_id' => $group->id,
+            'account_number' => '1191',
+            'name' => 'Employee Advances',
+        ]);
+        ChartOfAccount::factory()->expense()->create();
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->getJson('/api/hr/payment-accounts')
+            ->assertOk();
+
+        $rows = collect($response->json('data'))->keyBy('id');
+
+        expect($rows->keys()->all())->toContain($root->id, $group->id, $bank->id)
+            ->and($rows->keys()->all())->not->toContain($advance->id)
+            ->and($rows[$bank->id]['is_selectable'])->toBeTrue()
+            ->and($rows[$group->id]['is_selectable'])->toBeFalse();
+    });
+});
+
+describe('postable account rule', function () {
+    it('rejects group and inactive accounts and accepts an open leaf transaction account', function () {
+        $parent = ChartOfAccount::factory()->asset()->create(['is_transaction' => true]);
+        ChartOfAccount::factory()->asset()->create(['parent_id' => $parent->id]);
+        $inactive = ChartOfAccount::factory()->asset()->inactive()->create();
+        $leaf = ChartOfAccount::factory()->asset()->create();
+
+        $rules = ['account_id' => [new PostableAccount]];
+
+        expect(Validator::make(['account_id' => $parent->id], $rules)->fails())->toBeTrue()
+            ->and(Validator::make(['account_id' => $inactive->id], $rules)->fails())->toBeTrue()
+            ->and(Validator::make(['account_id' => $leaf->id], $rules)->passes())->toBeTrue();
+    });
+});
+
+describe('children', function () {
+    it('returns hierarchy options with balance and child metadata', function () {
+        $actor = adminUser();
+        $root = ChartOfAccount::factory()->asset()->group()->create(['account_number' => '1000', 'name' => 'Assets']);
+        $child = ChartOfAccount::factory()->asset()->create([
+            'parent_id' => $root->id,
+            'account_number' => '1100',
+            'name' => 'Cash',
+            'opening_balance' => 25,
+        ]);
+        $expense = ChartOfAccount::factory()->expense()->create();
+
+        app(LedgerPostingService::class)->post(null, ['date' => today()->toDateString()], [
+            ['account_id' => $child->id, 'debit' => 100],
+            ['account_id' => $expense->id, 'credit' => 100],
+        ]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->getJson("/api/ledger-accounts/children?parent_id={$root->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $child->id)
+            ->assertJsonPath('data.0.balance', 100)
+            ->assertJsonPath('data.0.opening_balance', 25)
+            ->assertJsonPath('data.0.has_children', false)
+            ->assertJsonPath('data.0.is_transaction', true);
+
+        $this->actingAs($actor, 'sanctum')
+            ->getJson('/api/ledger-accounts/children?account_type_id='.AccountType::ASSET)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $root->id)
+            ->assertJsonPath('data.0.has_children', true);
     });
 });
 
@@ -206,14 +328,16 @@ describe('store', function () {
             ->assertJsonPath('data.parent_name', $group->name);
     });
 
-    it('allows a child under a transaction account', function () {
+    it('allows a child under a transaction account and turns the parent into a group', function () {
         $actor = adminUser();
         $leaf = ChartOfAccount::factory()->asset()->create();
 
         $this->actingAs($actor, 'sanctum')
-            ->postJson('/api/ledger-accounts', ['name' => 'Sub', 'parent_id' => $leaf->id])
+            ->postJson('/api/ledger-accounts', ['name' => 'Sub', 'parent_id' => $leaf->id, 'is_transaction' => true])
             ->assertCreated()
             ->assertJsonPath('data.parent_id', $leaf->id);
+
+        expect($leaf->fresh()->is_transaction)->toBeFalse();
         approvePending();
     });
 
@@ -594,15 +718,72 @@ describe('update', function () {
             ->assertJsonStructure(['data' => ['parent_id']]);
     });
 
-    it('allows turning an account with children into a transaction account', function () {
+    it('rejects turning an account with children into a transaction account', function () {
         $actor = adminUser();
         $parent = ChartOfAccount::factory()->asset()->group()->create();
         ChartOfAccount::factory()->asset()->create(['parent_id' => $parent->id]);
 
         $this->actingAs($actor, 'sanctum')
             ->putJson("/api/ledger-accounts/{$parent->id}", ['is_transaction' => true])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['is_transaction']]);
+    });
+
+    it('rejects turning a transaction account with a balance into a group account', function () {
+        $actor = adminUser();
+        $account = ChartOfAccount::factory()->asset()->create();
+        $expense = ChartOfAccount::factory()->expense()->create();
+
+        app(LedgerPostingService::class)->post(null, ['date' => today()->toDateString()], [
+            ['account_id' => $account->id, 'debit' => 250],
+            ['account_id' => $expense->id, 'credit' => 250],
+        ]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->putJson("/api/ledger-accounts/{$account->id}", ['is_transaction' => false])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['is_transaction']]);
+    });
+
+    it('moves an account under a balance-holding parent and transfers the parent activity to it', function () {
+        $actor = adminUser();
+        $parent = ChartOfAccount::factory()->asset()->create();
+        $expense = ChartOfAccount::factory()->expense()->create();
+        $moving = ChartOfAccount::factory()->asset()->create();
+
+        app(LedgerPostingService::class)->post(null, ['date' => today()->toDateString()], [
+            ['account_id' => $parent->id, 'debit' => 300],
+            ['account_id' => $expense->id, 'credit' => 300],
+        ]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->putJson("/api/ledger-accounts/{$moving->id}", ['parent_id' => $parent->id])
             ->assertOk();
-        approvePending();
+
+        $parent->refresh();
+        $moving->refresh();
+
+        expect($parent->is_transaction)->toBeFalse()
+            ->and((float) $parent->balance)->toBe(0.0)
+            ->and($parent->journalLines()->count())->toBe(0)
+            ->and((float) $moving->balance)->toBe(300.0);
+    });
+
+    it('rejects moving a group account under a balance-holding parent', function () {
+        $actor = adminUser();
+        $parent = ChartOfAccount::factory()->asset()->create();
+        $expense = ChartOfAccount::factory()->expense()->create();
+        $group = ChartOfAccount::factory()->asset()->group()->create();
+
+        app(LedgerPostingService::class)->post(null, ['date' => today()->toDateString()], [
+            ['account_id' => $parent->id, 'debit' => 300],
+            ['account_id' => $expense->id, 'credit' => 300],
+        ]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->putJson("/api/ledger-accounts/{$group->id}", ['parent_id' => $parent->id])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['parent_id']]);
     });
 
     it('only lets a predefined account be renamed or deactivated', function () {
@@ -617,6 +798,177 @@ describe('update', function () {
             ->putJson("/api/ledger-accounts/{$account->id}", ['name' => 'Renamed'])
             ->assertOk();
         approvePending();
+    });
+});
+
+describe('parent account balance rule', function () {
+    it('moves a transaction parent balance and document references to its first child', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+        $parent = ChartOfAccount::where('account_number', '1130')->firstOrFail();
+        $expense = ChartOfAccount::where('account_number', '5210')->firstOrFail();
+
+        app(LedgerPostingService::class)->post(null, ['date' => today()->toDateString()], [
+            ['account_id' => $parent->id, 'debit' => 1000],
+            ['account_id' => $expense->id, 'credit' => 1000],
+        ]);
+        $transaction = IncomeExpenseTransaction::factory()->create([
+            'type' => 'expense',
+            'income_expense_account_id' => $expense->id,
+            'payment_account_id' => $parent->id,
+            'amount' => 1000,
+        ]);
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Main Bank',
+                'parent_id' => $parent->id,
+                'is_transaction' => true,
+                'opening_balance' => 0,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.balance', 1000);
+
+        $child = ChartOfAccount::find($response->json('data.id'));
+        $parent->refresh();
+
+        expect($parent->is_transaction)->toBeFalse()
+            ->and((float) $parent->balance)->toBe(0.0)
+            ->and($parent->journalLines()->count())->toBe(0)
+            ->and($transaction->fresh()->payment_account_id)->toBe($child->id)
+            ->and((float) $child->balance)->toBe(1000.0);
+
+        $options = $this->actingAs($actor, 'sanctum')
+            ->getJson('/api/ledger-accounts/options?is_transaction=1')
+            ->assertOk()
+            ->json('data');
+
+        expect(collect($options)->pluck('id'))->not->toContain($parent->id)
+            ->and(collect($options)->pluck('id'))->toContain($child->id);
+
+        assertTrialBalanceBalanced();
+        assertLedgerAuditClean();
+    });
+
+    it('demotes a zero-balance transaction parent without moving anything', function () {
+        $actor = adminUser();
+        $parent = ChartOfAccount::factory()->asset()->create();
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', ['name' => 'Sub', 'parent_id' => $parent->id, 'is_transaction' => true])
+            ->assertCreated();
+
+        expect($parent->fresh()->is_transaction)->toBeFalse();
+    });
+
+    it('rejects a non-transaction child under a parent holding a balance', function () {
+        $actor = adminUser();
+        $parent = ChartOfAccount::factory()->asset()->create(['opening_balance' => 100]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', ['name' => 'Sub', 'parent_id' => $parent->id, 'is_transaction' => false])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['is_transaction']]);
+    });
+
+    it('rejects an opening balance on the new child when the parent already holds one', function () {
+        $actor = adminUser();
+        $parent = ChartOfAccount::factory()->asset()->create(['opening_balance' => 100]);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Sub',
+                'parent_id' => $parent->id,
+                'is_transaction' => true,
+                'opening_balance' => 50,
+            ])
+            ->assertStatus(422)
+            ->assertJsonStructure(['data' => ['opening_balance']]);
+    });
+
+    it('moves a pending opening balance to the child and posts it once on approval', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+        $parent = ChartOfAccount::factory()->asset()->pending()->create(['opening_balance' => 750]);
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Inherited Opening',
+                'parent_id' => $parent->id,
+                'is_transaction' => true,
+                'opening_balance' => 0,
+            ])
+            ->assertCreated();
+
+        $child = ChartOfAccount::find($response->json('data.id'));
+        $parent->refresh();
+
+        expect($parent->is_transaction)->toBeFalse()
+            ->and((float) $parent->opening_balance)->toBe(0.0)
+            ->and((float) $child->opening_balance)->toBe(750.0);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$child->id}/approve")
+            ->assertOk();
+
+        expect(AccountTransaction::query()->whereMorphedTo('source', $child)->count())->toBe(1)
+            ->and((float) $child->fresh()->balance)->toBe(750.0);
+
+        assertLedgerAuditClean();
+    });
+
+    it('moves a posted opening-balance entry to the child without posting it twice', function () {
+        $this->seed(ChartOfAccountSeeder::class);
+        $actor = adminUser();
+
+        $parentId = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Posted Opening Parent',
+                'account_number' => '9933',
+                'account_type_id' => AccountType::ASSET,
+                'is_transaction' => true,
+                'opening_balance' => 500,
+            ])
+            ->assertCreated()
+            ->json('data.id');
+        approvePending();
+
+        $parent = ChartOfAccount::find($parentId);
+
+        $response = $this->actingAs($actor, 'sanctum')
+            ->postJson('/api/ledger-accounts', [
+                'name' => 'Posted Opening Child',
+                'parent_id' => $parent->id,
+                'is_transaction' => true,
+                'opening_balance' => 0,
+            ])
+            ->assertCreated();
+
+        $child = ChartOfAccount::find($response->json('data.id'));
+        $parent->refresh();
+
+        expect($parent->is_transaction)->toBeFalse()
+            ->and((float) $parent->opening_balance)->toBe(0.0)
+            ->and($parent->journalLines()->count())->toBe(0)
+            ->and((float) $child->opening_balance)->toBe(500.0)
+            ->and((float) $child->balance)->toBe(500.0)
+            ->and(AccountTransaction::query()->whereMorphedTo('source', $child)->count())->toBe(1);
+
+        $this->actingAs($actor, 'sanctum')
+            ->postJson("/api/ledger-accounts/{$child->id}/approve")
+            ->assertOk();
+
+        expect(AccountTransaction::query()->whereMorphedTo('source', $child)->count())->toBe(1)
+            ->and((float) $child->fresh()->balance)->toBe(500.0);
+
+        assertLedgerAuditClean();
+    });
+
+    it('treats an account with children as unable to receive entries even with a stale flag', function () {
+        $parent = ChartOfAccount::factory()->asset()->create(['is_transaction' => true]);
+        ChartOfAccount::factory()->asset()->create(['parent_id' => $parent->id]);
+
+        expect($parent->fresh()->canReceiveEntries())->toBeFalse();
     });
 });
 
@@ -709,7 +1061,7 @@ describe('destroy', function () {
         $this->seed(ChartOfAccountSeeder::class);
         $actor = adminUser();
         $account = ChartOfAccount::factory()->liability()->create();
-        $equity = ChartOfAccount::where('account_number', '3000')->first();
+        $equity = ChartOfAccount::where('account_number', '3110')->first();
 
         app(LedgerPostingService::class)->post(null, ['date' => today()->toDateString()], [
             ['account_id' => $equity->id, 'debit' => 100],

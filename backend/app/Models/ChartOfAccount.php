@@ -11,10 +11,33 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class ChartOfAccount extends Model
 {
     use Approvable, HasFactory, RecordsDeleter, SoftDeletes;
+
+    /**
+     * Every document table and column that stores an account id. Used to
+     * check whether an account is still referenced and to move those
+     * references to the child when a parent account is split.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const DOCUMENT_ACCOUNT_COLUMNS = [
+        'sales' => ['debit_account_id', 'credit_account_id'],
+        'purchases' => ['debit_account_id', 'credit_account_id'],
+        'customer_transactions' => ['payment_account_id'],
+        'supplier_transactions' => ['payment_account_id', 'offset_account_id'],
+        'supplier_payments' => ['payment_account_id', 'debit_account_id'],
+        'fund_transfers' => ['credit_account_id', 'debit_account_id'],
+        'cash_withdraws' => ['credit_account_id', 'debit_account_id'],
+        'employee_advances' => ['payment_account_id'],
+        'employee_advance_recoveries' => ['payment_account_id'],
+        'salary_payments' => ['payment_account_id'],
+        'suppliers' => ['opening_balance_account_id'],
+        'income_expense_transactions' => ['income_expense_account_id', 'payment_account_id'],
+    ];
 
     protected $guarded = [];
 
@@ -162,12 +185,30 @@ class ChartOfAccount extends Model
     }
 
     /**
-     * Entries can only be posted to an open, active transaction account;
-     * group accounts exist purely to roll their children up.
+     * Entries can only be posted to an open, active leaf transaction account;
+     * an account with children is a group header and exists purely to roll
+     * its children up, even if its transaction flag is stale.
      */
     public function canReceiveEntries(): bool
     {
-        return $this->is_transaction && $this->active_status && ! $this->is_closed;
+        return $this->is_transaction
+            && $this->active_status
+            && ! $this->is_closed
+            && ! $this->children()->exists();
+    }
+
+    /**
+     * Whether the account still has anything that must be moved when it is
+     * turned into a group header: journal lines, an opening balance, or a
+     * document/entry that references it.
+     */
+    public function hasLedgerActivity(): bool
+    {
+        return $this->journalLines()->exists()
+            || (float) $this->opening_balance > 0
+            || $this->categoryEntries()->exists()
+            || $this->paymentEntries()->exists()
+            || $this->isReferencedByDocuments();
     }
 
     /**
@@ -211,31 +252,16 @@ class ChartOfAccount extends Model
      * deletes do not trigger the database restrict constraints, so the
      * application must check these references itself.
      */
-    private function isReferencedByDocuments(): bool
+    public function isReferencedByDocuments(): bool
     {
-        return Sale::withTrashed()->where(fn (Builder $query) => $query
-            ->where('debit_account_id', $this->id)
-            ->orWhere('credit_account_id', $this->id))->exists()
-            || Purchase::withTrashed()->where(fn (Builder $query) => $query
-                ->where('debit_account_id', $this->id)
-                ->orWhere('credit_account_id', $this->id))->exists()
-            || CustomerTransaction::where('payment_account_id', $this->id)->exists()
-            || SupplierTransaction::where(fn (Builder $query) => $query
-                ->where('payment_account_id', $this->id)
-                ->orWhere('offset_account_id', $this->id))->exists()
-            || SupplierPayment::withTrashed()->where(fn (Builder $query) => $query
-                ->where('payment_account_id', $this->id)
-                ->orWhere('debit_account_id', $this->id))->exists()
-            || FundTransfer::withTrashed()->where(fn (Builder $query) => $query
-                ->where('credit_account_id', $this->id)
-                ->orWhere('debit_account_id', $this->id))->exists()
-            || CashWithdraw::withTrashed()->where(fn (Builder $query) => $query
-                ->where('credit_account_id', $this->id)
-                ->orWhere('debit_account_id', $this->id))->exists()
-            || EmployeeAdvance::where('payment_account_id', $this->id)->exists()
-            || EmployeeAdvanceRecovery::where('payment_account_id', $this->id)->exists()
-            || SalaryHistory::where('payment_account_id', $this->id)->exists()
-            || SalaryPayment::where('payment_account_id', $this->id)->exists()
-            || Supplier::withTrashed()->where('opening_balance_account_id', $this->id)->exists();
+        foreach (self::DOCUMENT_ACCOUNT_COLUMNS as $table => $columns) {
+            foreach ($columns as $column) {
+                if (DB::table($table)->where($column, $this->id)->exists()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

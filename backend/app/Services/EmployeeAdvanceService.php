@@ -351,8 +351,8 @@ class EmployeeAdvanceService
      */
     private function employeeAdvanceAccountId(): int
     {
-        return $this->ledgerPostingService->predefinedAccount(LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER)?->id
-            ?? throw new \RuntimeException('Predefined account '.LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER.' is missing.');
+        return $this->ledgerPostingService->automatedAccount(AutomatedAccountService::EMPLOYEE_ADVANCES)?->id
+            ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::EMPLOYEE_ADVANCES]));
     }
 
     /**

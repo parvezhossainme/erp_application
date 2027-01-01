@@ -60,6 +60,22 @@ class StoreChartOfAccountRequest extends FormRequest
                 if ($this->filled('account_type_id') && (int) $this->input('account_type_id') !== $parent->account_type_id) {
                     $validator->errors()->add('account_type_id', __('A child account must have the same type as its parent.'));
                 }
+
+                if ($parent->automated_key !== null && ! $this->boolean('is_transaction')) {
+                    $validator->errors()->add('is_transaction', __('A child of an automated account must be a transaction account.'));
+                }
+
+                // The parent becomes a group header; its balance and ledger
+                // history move to the new child, which must be able to hold them.
+                if ($parent->hasLedgerActivity()) {
+                    if (! $this->boolean('is_transaction')) {
+                        $validator->errors()->add('is_transaction', __('This parent holds a balance or ledger history, so the new child must be a transaction account to receive it.'));
+                    }
+
+                    if ((float) $this->input('opening_balance', 0) > 0) {
+                        $validator->errors()->add('opening_balance', __('The new child inherits the parent\'s balance; leave the opening balance at 0.'));
+                    }
+                }
             }
 
             if ($validator->errors()->has('opening_balance')) {

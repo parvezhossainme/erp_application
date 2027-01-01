@@ -37,8 +37,9 @@
                                         <select id="income_expense_account_id" class="form-control"
                                             v-model="form.income_expense_account_id" required>
                                             <option value="" disabled>{{ $t('Select a Category') }}</option>
-                                            <option v-for="account in categoryAccounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} {{ account.name }}
+                                            <option v-for="account in categoryAccounts" :key="account.id" :value="account.id"
+                                                :disabled="!account.is_selectable">
+                                                {{ accountOptionText(account, ' ') }}
                                             </option>
                                         </select>
                                         <div v-if="errors.income_expense_account_id" class="error-msg">{{ errors.income_expense_account_id }}</div>
@@ -54,8 +55,9 @@
                                         <select id="payment_account_id" class="form-control"
                                             v-model="form.payment_account_id" required>
                                             <option value="" disabled>{{ $t('Select a Payment Account') }}</option>
-                                            <option v-for="account in assetAccounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} {{ account.name }}
+                                            <option v-for="account in assetAccounts" :key="account.id" :value="account.id"
+                                                :disabled="!account.is_selectable">
+                                                {{ accountOptionText(account, ' ') }}
                                             </option>
                                         </select>
                                         <div v-if="errors.payment_account_id" class="error-msg">{{ errors.payment_account_id }}</div>
@@ -124,6 +126,7 @@ import EmployeeSelect from '@/components/common/EmployeeSelect.vue';
 import WorkOrderOptionSelect from '@/components/common/WorkOrderOptionSelect.vue';
 import { useFetch } from '@/composables/useFetch';
 import { useStoreForm } from '@/composables/useStoreForm';
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions';
 import { setToast } from "@/helpers/toast";
 import { useRouter } from 'vue-router';
 
@@ -148,6 +151,7 @@ const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accou
     approved: 1,
     active_status: 1,
     is_transaction: 1,
+    include_groups: 1,
 })
 
 // Account type ids as seeded by the backend (account_types table).
@@ -155,11 +159,16 @@ const ASSET = 1
 const REVENUE = 4
 const EXPENSE = 5
 
-// Only open transaction accounts can receive entries. Income posts to a
-// revenue account, expense to an expense account, and payment is always an asset.
-const postable = computed(() => accounts.value.filter((a) => a.is_transaction && !a.is_closed))
-const categoryAccounts = computed(() => postable.value.filter((a) => a.account_type_id === (form.type === 'income' ? REVENUE : EXPENSE)))
-const assetAccounts = computed(() => postable.value.filter((a) => a.account_type_id === ASSET))
+// Group headers stay in the list (disabled) so their children show nested
+// underneath. Income posts to a revenue account, expense to an expense
+// account, and payment is always an asset.
+const openAccounts = computed(() => accounts.value.filter((a) => !a.is_closed))
+const categoryAccounts = computed(() => buildAccountHierarchy(
+    openAccounts.value.filter((a) => a.account_type_id === (form.type === 'income' ? REVENUE : EXPENSE)),
+))
+const assetAccounts = computed(() => buildAccountHierarchy(
+    openAccounts.value.filter((a) => a.account_type_id === ASSET),
+))
 
 // Reset the category selection when the type changes, since the previously
 // selected account may no longer be valid for the new type.

@@ -50,9 +50,39 @@ class LedgerPostingService
      */
     public const BANK_CHARGES_NUMBER = '5310';
 
+    public function __construct(private readonly AutomatedAccountService $automatedAccounts) {}
+
     public function predefinedAccount(string $accountNumber): ?ChartOfAccount
     {
         return ChartOfAccount::query()->where('account_number', $accountNumber)->first();
+    }
+
+    /**
+     * The account configured for an automated posting purpose (see
+     * AutomatedAccountService::DEFINITIONS), falling back to its default
+     * account number when no account carries the key yet.
+     */
+    public function automatedAccount(string $key): ?ChartOfAccount
+    {
+        return $this->automatedAccounts->account($key);
+    }
+
+    public function automatedAccountId(string $key): ?int
+    {
+        return $this->automatedAccounts->accountId($key);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function automatedAccountIds(): array
+    {
+        return $this->automatedAccounts->automatedAccountIds();
+    }
+
+    public function isAutomatedAccount(ChartOfAccount $account): bool
+    {
+        return $this->automatedAccounts->isAutomatedAccount($account);
     }
 
     /**
@@ -79,6 +109,7 @@ class LedgerPostingService
     {
         return DB::transaction(function () use ($source, $header, $lines) {
             $lines = $this->balancedLines($lines);
+            $this->ensurePostableLines($lines);
 
             $entry = new AccountTransaction([
                 ...$header,
@@ -106,6 +137,7 @@ class LedgerPostingService
     {
         return DB::transaction(function () use ($entry, $header, $lines) {
             $lines = $this->balancedLines($lines);
+            $this->ensurePostableLines($lines);
 
             $entry = AccountTransaction::query()->lockForUpdate()->findOrFail($entry->id);
 
@@ -180,6 +212,33 @@ class LedgerPostingService
     public function reverse(Model $source): void
     {
         $this->postReversal($source, 'Reversal of the document');
+    }
+
+    /**
+     * Only leaf transaction accounts can receive journal lines: never a group
+     * parent with children.
+     *
+     * @param  array<int, array{chart_of_account_id: int, debit: float, credit: float, particular: ?string}>  $lines
+     */
+    private function ensurePostableLines(array $lines): void
+    {
+        $ids = array_values(array_unique(array_column($lines, 'chart_of_account_id')));
+        $accounts = ChartOfAccount::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $parentsWithChildren = ChartOfAccount::query()
+            ->whereIn('parent_id', $ids)
+            ->distinct()
+            ->pluck('parent_id')
+            ->flip();
+
+        foreach ($lines as $line) {
+            $account = $accounts->get($line['chart_of_account_id']);
+
+            if (! $account || ! $account->is_transaction || $parentsWithChildren->has($account->id)) {
+                $label = $account ? trim(($account->account_number ?? '').' '.$account->name) : '#'.$line['chart_of_account_id'];
+
+                throw new LogicException("Journal line account {$label} cannot receive entries because it is a group or non-transaction account.");
+            }
+        }
     }
 
     /**

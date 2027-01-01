@@ -398,7 +398,8 @@ describe('dashboard', function () {
         approvePending();
 
         $subBank = ChartOfAccount::factory()->create(['parent_id' => $this->bank->id, 'account_type_id' => $this->bank->account_type_id, 'name' => 'City Bank']);
-        postIncomeExpense($this->actor, 'income', $this->revenue, $this->bank, 700, '2026-05-05');
+        $this->bank->forceFill(['is_transaction' => false])->save();
+        postIncomeExpense($this->actor, 'income', $this->revenue, $subBank, 700, '2026-05-05');
         postIncomeExpense($this->actor, 'income', $this->revenue, $subBank, 200, '2026-05-06');
         postIncomeExpense($this->actor, 'expense', $this->rent, $this->cash, 50, '2026-05-07');
 
@@ -410,19 +411,19 @@ describe('dashboard', function () {
             ->assertJsonPath('data.total_receivable', 500)
             ->assertJsonPath('data.total_payable', 300)
             ->assertJsonPath('data.accounts_balance', 1350)
-            ->assertJsonCount(8, 'data.accounts');
+            ->assertJsonCount(7, 'data.accounts');
 
         $accounts = collect($dashboard->json('data.accounts'));
         $names = $accounts->pluck('name')->all();
-        $bankIndex = array_search('Bank Accounts', $names, true);
 
         expect(array_column($dashboard->json('data.accounts'), 'account_number'))
-            ->toContain('1110', '1130', '1150', '1170', '1190', '1191', '1194')
-            ->not->toContain('1140')
+            ->toContain('1110', '1150', '1170', '1190', '1191', '1194')
+            ->not->toContain('1130', '1140')
             ->and($names)->toContain('City Bank')
-            ->and($names[$bankIndex + 1])->toBe('City Bank')
+            ->and($names)->not->toContain('Bank Accounts')
             ->and($accounts->firstWhere('name', 'City Bank')['depth'])->toBe(1)
             ->and($accounts->firstWhere('name', 'City Bank')['parent_name'])->toBe('Bank Accounts')
+            ->and($accounts->firstWhere('name', 'City Bank')['balance'])->toBe(900)
             ->and($accounts->firstWhere('account_number', '1110')['depth'])->toBe(0);
 
         $this->actingAs($this->actor, 'sanctum')
@@ -435,7 +436,7 @@ describe('dashboard', function () {
             'purchase' => 1,
             'receivable' => null,
             'payable' => null,
-            'accounts_balance' => 8,
+            'accounts_balance' => 7,
         ] as $card => $rowCount) {
             $response = $this->actingAs($this->actor, 'sanctum')
                 ->getJson("/api/accounting/reports/dashboard-details?card={$card}")

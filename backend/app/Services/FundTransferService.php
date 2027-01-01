@@ -107,8 +107,8 @@ class FundTransferService
         ];
 
         if ($transfer->charges() > 0) {
-            $bankCharges = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::BANK_CHARGES_NUMBER)
-                ?? throw new \RuntimeException('Predefined account '.LedgerPostingService::BANK_CHARGES_NUMBER.' is missing.');
+            $bankCharges = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::BANK_CHARGES)
+                ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::BANK_CHARGES]));
 
             $lines[] = ['account_id' => $bankCharges->id, 'debit' => $transfer->charges(), 'particular' => 'F.T bank charge'];
         }

@@ -161,7 +161,8 @@
                     <label>{{ $t('Paid From:') }} <span class="text-danger">*</span></label>
                     <select class="form-control" v-model="payForm.payment_account_id" required>
                         <option value="" disabled>{{ $t('Select account') }}</option>
-                        <option v-for="account in paymentAccounts" :key="account.id" :value="account.id">
+                        <option v-for="account in paymentAccounts" :key="account.id" :value="account.id"
+                                        :disabled="!account.is_selectable">
                             {{ accountLabel(account) }}
                         </option>
                     </select>

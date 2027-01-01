@@ -20,8 +20,9 @@
                                         v-model="form.credit_account_id" required>
                                         <option value="" disabled>{{ $t('Select item') }}</option>
                                         <optgroup v-for="group in senderGroups" :key="group.type" :label="$t(group.type)">
-                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} - {{ account.name }}
+                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                :disabled="!account.is_selectable">
+                                                {{ accountOptionText(account) }}
                                             </option>
                                         </optgroup>
                                     </select>
@@ -95,8 +96,9 @@
                                         v-model="form.debit_account_id" required>
                                         <option value="" disabled>{{ $t('Select item') }}</option>
                                         <optgroup v-for="group in receiverGroups" :key="group.type" :label="$t(group.type)">
-                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                {{ account.account_number }} - {{ account.name }}
+                                            <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                :disabled="!account.is_selectable">
+                                                {{ accountOptionText(account) }}
                                             </option>
                                         </optgroup>
                                     </select>
@@ -174,7 +176,7 @@ import { toast } from 'vue3-toastify';
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import { useFetch } from '@/composables/useFetch';
 import { usePermission } from '@/composables/usePermission';
-import { groupAccountsByType } from '@/helpers/groupAccountsByType';
+import { accountOptionText, groupAccountsByType } from '@/helpers/accountOptions';
 import { objectToFormData } from '@/helpers/objectToFormData';
 import { t } from '@/i18n';
 
@@ -206,6 +208,7 @@ const { items: transactionAccounts, fetchData: loadTransactionAccounts } = useFe
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
 // The receiver cannot be the sender.

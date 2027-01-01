@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AccountTransaction;
+use App\Models\ChartOfAccount;
 use App\Models\Customer;
 use App\Models\FundTransfer;
 use App\Models\IncomeExpenseTransaction;
@@ -11,6 +12,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
+use Database\Seeders\AccountingDemoSeeder;
 use Database\Seeders\DemoDataSeeder;
 
 it('seeds demo data for every accounting module and can be run twice', function () {
@@ -43,6 +45,25 @@ it('seeds demo data for every accounting module and can be run twice', function 
         ->and(ledgerBalance('2110'))->not->toBe(0.0)
         ->and(ledgerBalance('1170'))->not->toBe(0.0)
         ->and(ledgerBalance('4110'))->not->toBe(0.0);
+
+    assertTrialBalanceBalanced();
+    assertLedgerAuditClean();
+});
+
+it('runs after the accounting demo seeder without posting to the group parent', function () {
+    adminUser();
+
+    $this->seed(AccountingDemoSeeder::class);
+    $this->seed(DemoDataSeeder::class);
+
+    $bank = ChartOfAccount::query()->where('account_number', '1130')->firstOrFail();
+    $demoBank = ChartOfAccount::query()->where('name', 'Demo Bank')->firstOrFail();
+
+    expect($bank->is_transaction)->toBeFalse()
+        ->and($bank->journalLines()->count())->toBe(0)
+        ->and((float) $bank->balance)->toBe(0.0)
+        ->and($demoBank->is_transaction)->toBeTrue()
+        ->and(ledgerBalance($demoBank->account_number))->not->toBe(0.0);
 
     assertTrialBalanceBalanced();
     assertLedgerAuditClean();

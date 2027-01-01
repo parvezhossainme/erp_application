@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\ChartOfAccount;
+use App\Services\AutomatedAccountService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -57,6 +58,33 @@ class AuditLedger extends Command
                 ->where('t.source_type', ChartOfAccount::class))
             ->get(['id', 'account_number', 'opening_balance'])
             ->all();
+
+        $automated = resolve(AutomatedAccountService::class);
+        $invalidAutomated = [];
+
+        foreach (AutomatedAccountService::DEFINITIONS as $key => $definition) {
+            $account = $automated->account($key);
+
+            if (! $account || ! $account->canReceiveEntries()) {
+                $invalidAutomated[] = [
+                    'key' => $key,
+                    'account_id' => $account?->id,
+                    'account_number' => $account?->account_number,
+                    'reason' => $account ? 'not postable (group, inactive or closed)' : 'missing',
+                ];
+            }
+        }
+
+        foreach (ChartOfAccount::query()->whereNotNull('automated_key')->whereNotIn('automated_key', array_keys(AutomatedAccountService::DEFINITIONS))->get(['id', 'account_number', 'automated_key']) as $account) {
+            $invalidAutomated[] = [
+                'key' => $account->automated_key,
+                'account_id' => $account->id,
+                'account_number' => $account->account_number,
+                'reason' => 'unknown automated key',
+            ];
+        }
+
+        $findings['invalid_automated_accounts'] = $invalidAutomated;
 
         if ($this->option('json')) {
             $this->line(json_encode($findings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));

@@ -1,11 +1,13 @@
 <?php
 
+use App\Models\ChartOfAccount;
 use App\Models\IncomeExpenseTransaction;
 use App\Models\Purchase;
 use App\Models\Quotation;
 use App\Models\Sale;
 use App\Models\WorkOrder;
 use App\Services\AccountReportService;
+use Database\Seeders\AccountingDemoSeeder;
 use Database\Seeders\WorkOrderReportDemoSeeder;
 
 it('seeds work order reports with linked quotations, activity and quotation_for', function () {
@@ -63,6 +65,25 @@ it('seeds work order reports with linked quotations, activity and quotation_for'
     expect($quotation->refresh()->signature_by)->not->toBeEmpty()
         ->and($quotation->concern_company_id)->not->toBeNull()
         ->and($workOrder->refresh()->concern_company_id)->toBe($quotation->concern_company_id);
+
+    assertTrialBalanceBalanced();
+    assertLedgerAuditClean();
+});
+
+it('runs after the accounting demo seeder without posting to the group parent', function () {
+    adminUser();
+
+    $this->seed(AccountingDemoSeeder::class);
+    $this->seed(WorkOrderReportDemoSeeder::class);
+
+    $bank = ChartOfAccount::query()->where('account_number', '1130')->firstOrFail();
+    $demoBank = ChartOfAccount::query()->where('name', 'Demo Bank')->firstOrFail();
+
+    expect($bank->is_transaction)->toBeFalse()
+        ->and($bank->journalLines()->count())->toBe(0)
+        ->and((float) $bank->balance)->toBe(0.0)
+        ->and($demoBank->is_transaction)->toBeTrue()
+        ->and(ledgerBalance($demoBank->account_number))->not->toBe(0.0);
 
     assertTrialBalanceBalanced();
     assertLedgerAuditClean();

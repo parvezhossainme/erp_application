@@ -5,7 +5,7 @@ namespace App\Http\Requests\Hr;
 use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -22,9 +22,9 @@ class PaySalaryRequest extends FormRequest
      * @var array<int, string>
      */
     public const REQUIRED_ACCOUNTS = [
-        LedgerPostingService::SALARY_EXPENSE_NUMBER,
-        LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER,
-        LedgerPostingService::SALARY_PAYABLE_NUMBER,
+        AutomatedAccountService::SALARY_EXPENSE,
+        AutomatedAccountService::EMPLOYEE_ADVANCES,
+        AutomatedAccountService::SALARY_PAYABLE,
     ];
 
     /**

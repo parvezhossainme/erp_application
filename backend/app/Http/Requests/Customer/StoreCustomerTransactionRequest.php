@@ -8,7 +8,7 @@ use App\Models\CustomerTransaction;
 use App\Models\WorkOrder;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -84,7 +84,7 @@ class StoreCustomerTransactionRequest extends FormRequest
             }
 
             if ($this->isPaymentReceived() && $this->filled('payment_account_id') && ! $validator->errors()->has('payment_account_id')) {
-                $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [LedgerPostingService::ACCOUNTS_RECEIVABLE_NUMBER]);
+                $this->validatePaymentAccounts($validator, 'payment_account_id', (int) $this->input('payment_account_id'), [AutomatedAccountService::ACCOUNTS_RECEIVABLE]);
             }
         });
     }

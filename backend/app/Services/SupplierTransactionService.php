@@ -137,8 +137,8 @@ class SupplierTransactionService
         }
 
         $amount = (float) $transaction->debit;
-        $payable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)
-            ?? throw new \RuntimeException('Predefined account '.LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER.' is missing.');
+        $payable = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)
+            ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::ACCOUNTS_PAYABLE]));
 
         $entry = $this->ledgerPostingService->post($transaction, [
             'tr_no' => $transaction->invoice_no,
@@ -166,15 +166,15 @@ class SupplierTransactionService
         }
 
         $amount = (float) $transaction->credit;
-        $payable = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)
-            ?? throw new \RuntimeException('Predefined account '.LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER.' is missing.');
+        $payable = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)
+            ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::ACCOUNTS_PAYABLE]));
 
         $offset = $transaction->offset_account_id
             ? ChartOfAccount::find($transaction->offset_account_id)
-            : $this->ledgerPostingService->predefinedAccount(LedgerPostingService::PURCHASE_NUMBER);
+            : $this->ledgerPostingService->automatedAccount(AutomatedAccountService::PURCHASES);
 
         if (! $offset) {
-            throw new \RuntimeException('Purchase debit account '.($transaction->offset_account_id ?? LedgerPostingService::PURCHASE_NUMBER).' is missing.');
+            throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::PURCHASES]));
         }
 
         $entry = $this->ledgerPostingService->post($transaction, [

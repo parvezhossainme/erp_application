@@ -302,10 +302,10 @@ class PayrollService
     {
         $netSalary = (float) $salary->net_salary;
         $advanceDeduction = (float) $salary->advance_deduction;
-        $accounts = $this->predefinedAccountIds([
-            LedgerPostingService::SALARY_EXPENSE_NUMBER,
-            LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER,
-            LedgerPostingService::SALARY_PAYABLE_NUMBER,
+        $accounts = $this->automatedAccountIds([
+            AutomatedAccountService::SALARY_EXPENSE,
+            AutomatedAccountService::EMPLOYEE_ADVANCES,
+            AutomatedAccountService::SALARY_PAYABLE,
         ]);
 
         if ($netSalary + $advanceDeduction <= 0) {
@@ -323,9 +323,9 @@ class PayrollService
             'date' => $salary->salary_month->copy()->endOfMonth()->toDateString(),
             'general_particular' => "Salary - {$salary->employee->name} ({$month})",
         ], [
-            ['account_id' => $accounts[LedgerPostingService::SALARY_EXPENSE_NUMBER], 'debit' => $netSalary + $advanceDeduction, 'particular' => "salary {$month}"],
-            ['account_id' => $accounts[LedgerPostingService::EMPLOYEE_ADVANCE_NUMBER], 'credit' => $advanceDeduction, 'particular' => 'advance salary installment'],
-            ['account_id' => $accounts[LedgerPostingService::SALARY_PAYABLE_NUMBER], 'credit' => $netSalary, 'particular' => "salary payable {$month}"],
+            ['account_id' => $accounts[AutomatedAccountService::SALARY_EXPENSE], 'debit' => $netSalary + $advanceDeduction, 'particular' => "salary {$month}"],
+            ['account_id' => $accounts[AutomatedAccountService::EMPLOYEE_ADVANCES], 'credit' => $advanceDeduction, 'particular' => 'advance salary installment'],
+            ['account_id' => $accounts[AutomatedAccountService::SALARY_PAYABLE], 'credit' => $netSalary, 'particular' => "salary payable {$month}"],
         ]);
     }
 
@@ -336,8 +336,8 @@ class PayrollService
     {
         $amount = (float) $payment->amount;
         $month = $salary->salary_month->format('F Y');
-        $payableId = $this->predefinedAccountIds([LedgerPostingService::SALARY_PAYABLE_NUMBER])[LedgerPostingService::SALARY_PAYABLE_NUMBER]
-            ?? throw new \RuntimeException('Predefined account '.LedgerPostingService::SALARY_PAYABLE_NUMBER.' is missing.');
+        $payableId = $this->automatedAccountIds([AutomatedAccountService::SALARY_PAYABLE])[AutomatedAccountService::SALARY_PAYABLE]
+            ?? throw new \RuntimeException(__('The automated account :key is missing. Set it from Automated Accounts.', ['key' => AutomatedAccountService::SALARY_PAYABLE]));
 
         $this->ledgerPostingService->post($payment, [
             'tr_no' => $salary->employee->employee_code,
@@ -350,24 +350,24 @@ class PayrollService
     }
 
     /**
-     * The ids of the predefined accounts, keyed by number, or an empty array
-     * when any of them is missing.
+     * The ids of the automated accounts, keyed by key, or an empty array when
+     * any of them is missing.
      *
-     * @param  array<int, string>  $accountNumbers
+     * @param  array<int, string>  $keys
      * @return array<string, int>
      */
-    private function predefinedAccountIds(array $accountNumbers): array
+    private function automatedAccountIds(array $keys): array
     {
         $ids = [];
 
-        foreach ($accountNumbers as $accountNumber) {
-            $id = $this->ledgerPostingService->predefinedAccount($accountNumber)?->id;
+        foreach ($keys as $key) {
+            $id = $this->ledgerPostingService->automatedAccountId($key);
 
             if (! $id) {
                 return [];
             }
 
-            $ids[$accountNumber] = $id;
+            $ids[$key] = $id;
         }
 
         return $ids;

@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\ValidatesPaymentAccounts;
 use App\Models\ChartOfAccount;
 use App\Rules\Approved;
 use App\Rules\MonetaryAmount;
-use App\Services\LedgerPostingService;
+use App\Services\AutomatedAccountService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -65,7 +65,7 @@ class StoreFundTransferRequest extends FormRequest
                 $validator,
                 'credit_account_id',
                 (int) $this->input('credit_account_id'),
-                $charges > 0 ? [LedgerPostingService::BANK_CHARGES_NUMBER] : [],
+                $charges > 0 ? [AutomatedAccountService::BANK_CHARGES] : [],
             );
             $this->validateEntryAccount($validator, 'debit_account_id', (int) $this->input('debit_account_id'));
         });

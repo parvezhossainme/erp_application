@@ -7,6 +7,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
 use App\Models\WorkOrder;
+use App\Rules\PostableAccount;
 use App\Services\AccountReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class AccountReportController extends Controller
     public function generalLedger(Request $request): JsonResponse
     {
         $request->validate([
-            'account_id' => ['required', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true)],
+            'account_id' => ['required', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true), new PostableAccount],
             'from_date' => ['required', 'date'],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
         ]);
@@ -38,7 +39,7 @@ class AccountReportController extends Controller
     public function bankReconciliation(Request $request): JsonResponse
     {
         $request->validate([
-            'account_id' => ['required', $this->cashOrBankAccountRule()],
+            'account_id' => ['required', $this->cashOrBankAccountRule(), new PostableAccount(AccountType::ASSET)],
             'from_date' => ['nullable', 'date', 'before_or_equal:to_date'],
             'to_date' => ['required', 'date'],
             'statement_balance' => ['nullable', 'numeric'],
@@ -59,7 +60,7 @@ class AccountReportController extends Controller
     public function markCleared(Request $request): JsonResponse
     {
         $request->validate([
-            'account_id' => ['required', $this->cashOrBankAccountRule()],
+            'account_id' => ['required', $this->cashOrBankAccountRule(), new PostableAccount(AccountType::ASSET)],
             'line_ids' => ['required', 'array', 'min:1'],
             'line_ids.*' => ['integer', 'distinct'],
             'cleared_date' => ['nullable', 'date'],
@@ -239,7 +240,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'account_ids' => ['nullable', 'array'],
-            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true)],
+            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true), new PostableAccount],
         ]);
 
         return ApiResponse::success($this->reportService->cashTransactions(
@@ -253,7 +254,7 @@ class AccountReportController extends Controller
         $request->validate([
             ...$this->dateRangeRules(),
             'account_ids' => ['nullable', 'array'],
-            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true)],
+            'account_ids.*' => ['integer', Rule::exists('chart_of_accounts', 'id')->where('is_transaction', true), new PostableAccount],
         ]);
 
         return ApiResponse::success($this->reportService->expenseDetails(

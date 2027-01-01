@@ -83,8 +83,9 @@
                                         <select id="debit_account_id" class="form-control" v-model="form.debit_account_id">
                                             <option value="">{{ $t('Default (Inventory / Purchases by type)') }}</option>
                                             <optgroup v-for="group in debitAccountGroups" :key="group.type" :label="$t(group.type)">
-                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                    {{ account.account_number }} - {{ account.name }}
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                    :disabled="!account.is_selectable">
+                                                    {{ accountOptionText(account) }}
                                                 </option>
                                             </optgroup>
                                         </select>
@@ -99,8 +100,9 @@
                                         <select id="credit_account_id" class="form-control" v-model="form.credit_account_id">
                                             <option value="">{{ $t('Default (Accounts Payable)') }}</option>
                                             <optgroup v-for="group in creditAccountGroups" :key="group.type" :label="$t(group.type)">
-                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id">
-                                                    {{ account.account_number }} - {{ account.name }}
+                                                <option v-for="account in group.accounts" :key="account.id" :value="account.id"
+                                                    :disabled="!account.is_selectable">
+                                                    {{ accountOptionText(account) }}
                                                 </option>
                                             </optgroup>
                                         </select>
@@ -162,9 +164,10 @@ import InvoiceLineItems, { emptyInvoiceItem, toInvoiceFormItem, SELECT_PRODUCT }
 import WorkOrderOptionSelect from '@/components/common/WorkOrderOptionSelect.vue';
 import { useFetch } from '@/composables/useFetch';
 import { useStoreForm } from '@/composables/useStoreForm';
-import { groupAccountsByType } from '@/helpers/groupAccountsByType';
+import { accountOptionText, groupAccountsByType } from '@/helpers/accountOptions';
 import { setToast } from "@/helpers/toast";
 import { t } from '@/i18n';
+import { automatedAccountId, fetchAutomatedAccounts } from '@/helpers/automatedAccounts';
 import { useRouter, useRoute } from 'vue-router';
 
 const router = useRouter();
@@ -204,6 +207,7 @@ const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accou
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
 const debitAccountGroups = computed(() => groupAccountsByType(accounts.value.filter((account) => account.id !== form.credit_account_id)))
@@ -245,9 +249,13 @@ const loadPurchase = async () => {
             form.overall_vat = purchase.overall_vat ?? 0
             form.purchased_by_id = purchase.purchased_by_id ?? ''
 
-            const defaultDebit = accounts.value.find((account) =>
-                account.account_number === (purchase.purchase_type === 'asset_item' ? '1170' : '5120'))
-            const defaultCredit = accounts.value.find((account) => account.account_number === '2110')
+            const defaultDebitId = automatedAccountId(
+                automatedAccounts.value,
+                purchase.purchase_type === 'asset_item' ? 'inventory' : 'purchases',
+            )
+            const defaultCreditId = automatedAccountId(automatedAccounts.value, 'accounts_payable')
+            const defaultDebit = accounts.value.find((account) => account.id === defaultDebitId)
+            const defaultCredit = accounts.value.find((account) => account.id === defaultCreditId)
 
             form.debit_account_id = purchase.debit_account_id && purchase.debit_account_id !== defaultDebit?.id
                 ? purchase.debit_account_id
@@ -261,8 +269,13 @@ const loadPurchase = async () => {
     }
 }
 
+const automatedAccounts = ref([])
+const loadAutomatedAccounts = async () => {
+    automatedAccounts.value = await fetchAutomatedAccounts()
+}
+
 onMounted(async () => {
-    await loadAccounts()
+    await Promise.all([loadAccounts(), loadAutomatedAccounts()])
     loadPurchase()
     loadProducts()
 })

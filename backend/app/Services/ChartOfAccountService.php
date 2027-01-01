@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\AccountTransaction;
+use App\Models\AccountTransactionDetail;
 use App\Models\AccountType;
 use App\Models\ChartOfAccount;
 use Illuminate\Database\Eloquent\Builder;
@@ -9,6 +11,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ChartOfAccountService
 {
@@ -72,10 +75,14 @@ class ChartOfAccountService
 
     /**
      * Every matching account, unpaginated, with only the fields an account
-     * dropdown shows or filters on (no balances, parent or audit details).
+     * dropdown shows or filters on (no balances or audit details).
      * Takes the same filters as paginate().
      *
-     * @return Collection<int, array{id: int, account_number: ?string, name: string, account_type_id: int, account_type: ?string, is_transaction: bool, is_closed: bool}>
+     * When `$includeGroups` is true, the ancestor group accounts of the
+     * matching accounts are included too (marked `is_selectable = false`) so a
+     * picker can show the hierarchy with parents as non-selectable headers.
+     *
+     * @return Collection<int, array{id: int, account_number: ?string, name: string, account_type_id: int, account_type: ?string, parent_id: ?int, sibling_level: int, is_transaction: bool, is_closed: bool, has_children: bool, is_selectable: bool}>
      */
     public function options(
         ?string $search = null,
@@ -85,19 +92,144 @@ class ChartOfAccountService
         ?bool $transactionOnly = null,
         ?bool $closed = null,
         ?bool $approved = null,
+        bool $includeGroups = false,
     ): Collection {
-        return $this->filtered($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved)
+        $accounts = $this->filtered($search, $accountTypeId, $parentId, $active, $transactionOnly, $closed, $approved)
             ->with('accountType:id,name')
-            ->get(['id', 'account_number', 'name', 'account_type_id', 'is_transaction', 'is_closed'])
-            ->map(fn (ChartOfAccount $account) => [
+            ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at']);
+
+        if ($includeGroups) {
+            $accounts = $this->withAncestorGroups($accounts);
+        }
+
+        return $this->mapOptionAccounts($accounts);
+    }
+
+    /**
+     * The open cash/bank (asset transaction) accounts money can be paid from
+     * or received into, with their group ancestors for the dropdown hierarchy.
+     * Excludes Employee Advances, which is not a payment source.
+     *
+     * @return Collection<int, array{id: int, account_number: ?string, name: string, account_type_id: int, account_type: ?string, parent_id: ?int, sibling_level: int, is_transaction: bool, is_closed: bool, has_children: bool, is_selectable: bool}>
+     */
+    public function paymentAccountOptions(): Collection
+    {
+        $employeeAdvanceId = $this->ledgerPostingService->automatedAccountId(AutomatedAccountService::EMPLOYEE_ADVANCES);
+
+        $accounts = ChartOfAccount::query()
+            ->ofType(AccountType::ASSET)
+            ->active()
+            ->approved()
+            ->where('is_transaction', true)
+            ->whereDoesntHave('children')
+            ->where('is_closed', false)
+            ->when($employeeAdvanceId, fn ($query) => $query->whereNot('id', $employeeAdvanceId))
+            ->with('accountType:id,name')
+            ->orderBy('account_number')
+            ->orderBy('name')
+            ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at']);
+
+        return $this->mapOptionAccounts($this->withAncestorGroups($accounts));
+    }
+
+    /**
+     * Add every ancestor of the given accounts so a dropdown can render the
+     * parent/child hierarchy, ordered by type, account number and name.
+     *
+     * @param  Collection<int, ChartOfAccount>  $accounts
+     * @return Collection<int, ChartOfAccount>
+     */
+    private function withAncestorGroups(Collection $accounts): Collection
+    {
+        if ($accounts->isEmpty()) {
+            return $accounts;
+        }
+
+        $all = ChartOfAccount::query()
+            ->with('accountType:id,name')
+            ->get(['id', 'account_number', 'name', 'account_type_id', 'parent_id', 'is_transaction', 'is_closed', 'active_status', 'approved_at'])
+            ->keyBy('id');
+
+        $included = $accounts->keyBy('id');
+
+        foreach ($accounts as $account) {
+            $parentId = $account->parent_id;
+            $seen = [];
+
+            while ($parentId && ! isset($seen[$parentId])) {
+                $seen[$parentId] = true;
+                $parent = $all->get($parentId);
+
+                if (! $parent) {
+                    break;
+                }
+
+                $included->put($parent->id, $parent);
+                $parentId = $parent->parent_id;
+            }
+        }
+
+        return $included->values()
+            ->sortBy(fn (ChartOfAccount $account) => [
+                $account->account_type_id,
+                $account->account_number ?? '',
+                $account->name,
+            ])
+            ->values();
+    }
+
+    /**
+     * Shape the accounts for a dropdown, adding hierarchy metadata.
+     *
+     * @param  Collection<int, ChartOfAccount>  $accounts
+     * @return Collection<int, array{id: int, account_number: ?string, name: string, account_type_id: int, account_type: ?string, parent_id: ?int, sibling_level: int, is_transaction: bool, is_closed: bool, has_children: bool, is_selectable: bool}>
+     */
+    private function mapOptionAccounts(Collection $accounts): Collection
+    {
+        $parentMap = ChartOfAccount::withTrashed()->pluck('parent_id', 'id');
+        $parentsWithChildren = ChartOfAccount::query()
+            ->whereNotNull('parent_id')
+            ->distinct()
+            ->pluck('parent_id')
+            ->flip();
+
+        $depths = [];
+        $depthOf = function (int $id) use (&$depths, $parentMap): int {
+            if (array_key_exists($id, $depths)) {
+                return $depths[$id];
+            }
+
+            $depth = 0;
+            $current = $id;
+            $seen = [];
+
+            while (($parentId = $parentMap->get($current)) && $parentMap->has($parentId) && ! isset($seen[$parentId])) {
+                $seen[$parentId] = true;
+                $depth++;
+                $current = (int) $parentId;
+            }
+
+            return $depths[$id] = $depth;
+        };
+
+        return $accounts->map(function (ChartOfAccount $account) use ($depthOf, $parentsWithChildren) {
+            $hasChildren = $parentsWithChildren->has($account->id);
+            $isSelectable = $account->is_transaction && $account->active_status && ! $account->is_closed && ! $hasChildren;
+
+            return [
                 'id' => $account->id,
                 'account_number' => $account->account_number,
                 'name' => $account->name,
                 'account_type_id' => $account->account_type_id,
                 'account_type' => $account->accountType?->name,
-                'is_transaction' => $account->is_transaction,
-                'is_closed' => $account->is_closed,
-            ]);
+                'parent_id' => $account->parent_id,
+                'sibling_level' => $depthOf((int) $account->id),
+                'is_transaction' => (bool) $account->is_transaction,
+                'is_closed' => (bool) $account->is_closed,
+                'has_children' => $hasChildren,
+                'is_selectable' => $isSelectable,
+            ];
+        })->values();
     }
 
     /**
@@ -121,6 +253,9 @@ class ChartOfAccountService
             ->when($parentId, fn ($query) => $query->where('parent_id', $parentId))
             ->when(! is_null($active), fn ($query) => $query->where('active_status', $active))
             ->when(! is_null($transactionOnly), fn ($query) => $query->where('is_transaction', $transactionOnly))
+            // A parent with children is a group header and is never selectable
+            // for postings, even if its transaction flag is stale.
+            ->when($transactionOnly === true, fn ($query) => $query->whereDoesntHave('children'))
             ->when(! is_null($closed), fn ($query) => $query->where('is_closed', $closed))
             ->approvalStatus($approved)
             ->orderBy('account_type_id')
@@ -132,7 +267,8 @@ class ChartOfAccountService
     {
         return $account->load(['accountType:id,name,normal_balance', 'parent:id,name'])
             ->loadSum('journalLines', 'debit')
-            ->loadSum('journalLines', 'credit');
+            ->loadSum('journalLines', 'credit')
+            ->loadExists('children as has_children');
     }
 
     /**
@@ -144,7 +280,9 @@ class ChartOfAccountService
     public function create(array $data): ChartOfAccount
     {
         return DB::transaction(function () use ($data) {
-            $parent = isset($data['parent_id']) ? ChartOfAccount::find($data['parent_id']) : null;
+            $parent = isset($data['parent_id'])
+                ? ChartOfAccount::query()->lockForUpdate()->find($data['parent_id'])
+                : null;
 
             $account = ChartOfAccount::create([
                 ...$data,
@@ -157,7 +295,11 @@ class ChartOfAccountService
                 'updated_by' => Auth::id(),
             ]);
 
-            return $this->find($account);
+            if ($parent) {
+                $this->transferActivityToChild($parent, $account);
+            }
+
+            return $this->find($account->refresh());
         });
     }
 
@@ -171,6 +313,36 @@ class ChartOfAccountService
     public function update(ChartOfAccount $account, array $data): ChartOfAccount
     {
         return DB::transaction(function () use ($account, $data) {
+            $account = ChartOfAccount::query()->lockForUpdate()->findOrFail($account->id);
+
+            $oldParentId = $account->parent_id;
+            $newParentId = array_key_exists('parent_id', $data) ? $data['parent_id'] : $oldParentId;
+
+            $this->ensureUpdateKeepsHierarchyRules($account, $data);
+
+            $newParent = null;
+            if ($newParentId && (int) $newParentId !== (int) $oldParentId) {
+                $newParent = ChartOfAccount::query()->lockForUpdate()->find($newParentId);
+            }
+
+            if ($newParent && $newParent->hasLedgerActivity()) {
+                $willBeTransaction = array_key_exists('is_transaction', $data)
+                    ? (bool) $data['is_transaction']
+                    : $account->is_transaction;
+
+                if (! $willBeTransaction || $account->children()->exists()) {
+                    throw ValidationException::withMessages([
+                        'parent_id' => __('This parent holds a balance or ledger history and can only transfer it to a transaction account with no children.'),
+                    ]);
+                }
+
+                if ((float) $newParent->opening_balance > 0 && (float) $account->opening_balance > 0) {
+                    throw ValidationException::withMessages([
+                        'parent_id' => __('Both the parent and this account carry an opening balance; resolve them before moving.'),
+                    ]);
+                }
+            }
+
             $account->fill($data);
 
             if ($account->isDirty()) {
@@ -181,8 +353,131 @@ class ChartOfAccountService
             $account->updated_by = Auth::id();
             $account->save();
 
-            return $this->find($account);
+            if ($newParent) {
+                $this->transferActivityToChild($newParent, $account);
+            }
+
+            return $this->find($account->refresh());
         });
+    }
+
+    /**
+     * Refuse edits that would let a parent account receive entries or turn a
+     * balance-holding transaction account into a group header.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function ensureUpdateKeepsHierarchyRules(ChartOfAccount $account, array $data): void
+    {
+        if ($this->ledgerPostingService->isAutomatedAccount($account)) {
+            $message = __('This account is used by automatic postings. Change the default account from Automated Accounts before disabling it.');
+
+            if (array_key_exists('is_transaction', $data) && ! (bool) $data['is_transaction']) {
+                throw ValidationException::withMessages(['is_transaction' => $message]);
+            }
+
+            if (array_key_exists('is_closed', $data) && (bool) $data['is_closed']) {
+                throw ValidationException::withMessages(['is_closed' => $message]);
+            }
+
+            if (array_key_exists('active_status', $data) && ! (bool) $data['active_status']) {
+                throw ValidationException::withMessages(['active_status' => $message]);
+            }
+        }
+
+        if (! array_key_exists('is_transaction', $data)) {
+            return;
+        }
+
+        $newValue = (bool) $data['is_transaction'];
+
+        if ($newValue && $account->children()->exists()) {
+            throw ValidationException::withMessages([
+                'is_transaction' => __('An account with child accounts must be a group account and cannot receive transactions.'),
+            ]);
+        }
+
+        if (! $newValue && $account->is_transaction && $account->hasLedgerActivity()) {
+            throw ValidationException::withMessages([
+                'is_transaction' => __('An account with a balance or posted entries cannot become a group account. Create a child account to transfer its balance first.'),
+            ]);
+        }
+    }
+
+    /**
+     * Turn the parent into a group header and move everything still sitting
+     * on it (journal lines, opening-balance entry, document references and
+     * opening balance) to the child, so the parent holds no balance and is
+     * never selectable for postings again.
+     */
+    private function transferActivityToChild(ChartOfAccount $parent, ChartOfAccount $child): void
+    {
+        $parent = ChartOfAccount::query()->lockForUpdate()->findOrFail($parent->id);
+        $child = ChartOfAccount::query()->lockForUpdate()->findOrFail($child->id);
+
+        $automatedKey = $parent->automated_key;
+
+        if ($automatedKey && (! $child->is_transaction || $child->children()->exists())) {
+            throw ValidationException::withMessages([
+                'is_transaction' => __('A child of an automated account must be a transaction account.'),
+            ]);
+        }
+
+        if ($automatedKey && $child->automated_key && $child->automated_key !== $automatedKey) {
+            throw ValidationException::withMessages([
+                'parent_id' => __('An automated account cannot be moved under another automated account.'),
+            ]);
+        }
+
+        if ($parent->hasLedgerActivity()) {
+            if (! $child->is_transaction || $child->children()->exists()) {
+                throw ValidationException::withMessages([
+                    'is_transaction' => __('The parent account holds a balance or ledger history, so the child must be a transaction account with no children to receive it.'),
+                ]);
+            }
+
+            if ((float) $parent->opening_balance > 0 && (float) $child->opening_balance > 0) {
+                throw ValidationException::withMessages([
+                    'opening_balance' => __('The new child inherits the parent\'s opening balance; leave the opening balance at 0.'),
+                ]);
+            }
+
+            AccountTransactionDetail::query()
+                ->where('chart_of_account_id', $parent->id)
+                ->update(['chart_of_account_id' => $child->id]);
+
+            AccountTransaction::query()
+                ->where('source_type', ChartOfAccount::class)
+                ->where('source_id', $parent->id)
+                ->update(['source_id' => $child->id]);
+
+            foreach (ChartOfAccount::DOCUMENT_ACCOUNT_COLUMNS as $table => $columns) {
+                foreach ($columns as $column) {
+                    DB::table($table)->where($column, $parent->id)->update([$column => $child->id]);
+                }
+            }
+
+            if ((float) $parent->opening_balance > 0) {
+                $child->forceFill([
+                    'opening_balance' => $parent->opening_balance,
+                    'updated_by' => Auth::id(),
+                ])->save();
+            }
+        }
+
+        $parent->forceFill([
+            'is_transaction' => false,
+            'opening_balance' => 0,
+            'automated_key' => $automatedKey ? null : $parent->automated_key,
+            'updated_by' => Auth::id(),
+        ])->save();
+
+        if ($automatedKey) {
+            $child->forceFill([
+                'automated_key' => $automatedKey,
+                'updated_by' => Auth::id(),
+            ])->save();
+        }
     }
 
     /**
@@ -224,6 +519,12 @@ class ChartOfAccountService
      */
     public function delete(ChartOfAccount $account): void
     {
+        if ($this->ledgerPostingService->isAutomatedAccount($account)) {
+            throw ValidationException::withMessages([
+                'account' => __('This account is used by automatic postings and cannot be deleted.'),
+            ]);
+        }
+
         DB::transaction(function () use ($account) {
             $this->ledgerPostingService->postReversal($account, 'reverse deleted Ledger account');
             $account->delete();
@@ -244,9 +545,9 @@ class ChartOfAccountService
     private function postOpeningBalance(ChartOfAccount $account): void
     {
         $amount = (float) $account->opening_balance;
-        $capital = $this->ledgerPostingService->predefinedAccount(LedgerPostingService::CAPITAL_NUMBER);
+        $capital = $this->ledgerPostingService->automatedAccount(AutomatedAccountService::OWNER_CAPITAL);
 
-        if ($amount <= 0 || ! $capital || $capital->is($account) || ! $account->is_transaction) {
+        if ($amount <= 0 || ! $capital || $capital->is($account) || ! $account->is_transaction || $account->children()->exists()) {
             return;
         }
 

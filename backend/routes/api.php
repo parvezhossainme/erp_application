@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\Attendance\AttendancePeriodController;
 use App\Http\Controllers\Api\Attendance\AttendanceReportController;
 use App\Http\Controllers\Api\Attendance\AttendanceSettingController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AutomatedAccountController;
 use App\Http\Controllers\Api\CashWithdrawController;
 use App\Http\Controllers\Api\ChartOfAccountController;
 use App\Http\Controllers\Api\CompanySettingController;
@@ -382,7 +383,15 @@ Route::middleware('auth:sanctum')->group(function () {
     // Same permission as the index it replaces in the account dropdowns.
     Route::get('/ledger-accounts/options', [ChartOfAccountController::class, 'options'])
         ->name('ledger-accounts.options')
-        ->middleware('permission:ledger-accounts.view');
+        ->middleware('permission:ledger-accounts.view|ledger-accounts.update');
+
+    // Accounts used by automatic debit/credit postings. Read is auth-only so
+    // forms can preselect their defaults; changing them needs ledger update.
+    Route::get('/automated-accounts', [AutomatedAccountController::class, 'index'])
+        ->name('automated-accounts.index');
+    Route::put('/automated-accounts', [AutomatedAccountController::class, 'update'])
+        ->name('automated-accounts.update')
+        ->middleware('permission:ledger-accounts.update');
 
     Route::get('/ledger-accounts/children', [ChartOfAccountController::class, 'children'])
         ->name('ledger-accounts.children')

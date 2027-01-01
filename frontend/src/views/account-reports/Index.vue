@@ -44,8 +44,9 @@
                         <label>{{ $t(report.accountLabel || 'Account:') }}</label>
                         <select class="form-select" v-model="filters.account_id">
                             <option value="">{{ $t('Select an account') }}</option>
-                            <option v-for="account in accountOptions" :key="account.id" :value="account.id">
-                                {{ account.account_number }} - {{ account.name }}
+                            <option v-for="account in accountOptions" :key="account.id" :value="account.id"
+                                :disabled="!account.is_selectable">
+                                {{ accountOptionText(account) }}
                             </option>
                         </select>
                     </div>
@@ -67,7 +68,7 @@
                     </template>
                     <div class="col-md-4" v-if="has('accounts')">
                         <label>{{ $t(report.accountsLabel || 'Accounts:') }}</label>
-                        <v-autocomplete v-model="filters.account_ids" :items="accounts" :item-title="accountTitle"
+                        <v-autocomplete v-model="filters.account_ids" :items="accountAutocompleteItems" :item-title="accountTitle"
                             item-value="id" multiple chips closable-chips density="compact" variant="outlined"
                             hide-details :placeholder="$t('All Accounts')" />
                     </div>
@@ -188,6 +189,7 @@
 <script setup>
 import axios from 'axios';
 import { useRoute, useRouter } from 'vue-router';
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions';
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
 import { useFetch } from '@/composables/useFetch';
 import { usePrintable } from '@/composables/usePrintable';
@@ -726,7 +728,7 @@ const rows = computed(() => (data.value ? report.value.rows(data.value) : []))
 const totalRow = computed(() => (data.value && report.value.totals ? report.value.totals(data.value) : null))
 const note = computed(() => (data.value && report.value.note ? report.value.note(data.value) : null))
 
-const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', { is_transaction: 1, active_status: 1 })
+const { items: accounts, fetchData: loadAccounts } = useFetch('/api/ledger-accounts/options', { is_transaction: 1, active_status: 1, include_groups: 1 })
 const { items: suppliers, fetchData: loadSuppliers } = useFetch('/api/suppliers/options')
 const { items: customers, fetchData: loadCustomers } = useFetch('/api/customers/options')
 const { items: products, fetchData: loadProducts } = useFetch('/api/products/options', { active_status: 1 })
@@ -742,11 +744,17 @@ const loadWorkOrders = async () => {
 }
 
 // Reports reconciling against a statement only offer accounts of their type (cash/bank assets).
-const accountOptions = computed(() => (report.value.accountTypeId
+const accountOptions = computed(() => buildAccountHierarchy(report.value.accountTypeId
     ? accounts.value.filter((account) => account.account_type_id === report.value.accountTypeId)
     : accounts.value))
 
-const accountTitle = (account) => `${account.account_number ?? ''} - ${account.name}`
+// Group rows stay visible but disabled in the multi-account picker.
+const accountAutocompleteItems = computed(() => buildAccountHierarchy(accounts.value).map((account) => ({
+    ...account,
+    props: { disabled: !account.is_selectable },
+})))
+
+const accountTitle = (account) => accountOptionText(account)
 
 const cell = (col, row) => {
     const value = row[col.key]

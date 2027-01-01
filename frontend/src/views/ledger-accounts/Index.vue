@@ -1,6 +1,13 @@
 <template lang="html">
     <Breadcrumb title="Chart of Accounts" buttonText="Add Account" :buttonLink="{ name: 'admin_ledger_account_add' }"
-        buttonIcon="fa-solid fa-book" />
+        buttonIcon="fa-solid fa-book">
+        <template #actions>
+            <button v-if="can(['ledger-accounts.update'])" type="button" class="primary-button border-0"
+                @click="automatedDialogOpen = true">
+                <i class="fa-solid fa-sliders me-1"></i>{{ $t('Automated Accounts') }}
+            </button>
+        </template>
+    </Breadcrumb>
 
     <div class="main-content-wrapper mt-4">
         <div class="container-fluid">
@@ -70,12 +77,15 @@
                                 </td>
                                 <td :style="{ paddingLeft: `${item.sibling_level * 20 + 16}px` }">
                                     <span :class="{ 'fw-bold': !item.is_transaction }">{{ item.name }}</span>
-                                    <span v-if="!item.is_transaction" class="badge bg-info text-dark ms-2">{{ $t('Group') }}</span>
                                 </td>
                                 <td>{{ item.account_number || $t('N/A') }}</td>
                                 <td>{{ item.parent_name || $t('N/A') }}</td>
                                 <td>{{ item.opening_date ? new Date(item.opening_date).toLocaleDateString() : 'N/A' }}</td>
-                                <td class="text-right">{{ Number(item.balance ?? 0).toFixed(2) }}</td>
+                                <td class="text-right">
+                                    <span v-if="!item.is_transaction" class="group-balance-placeholder"
+                                        :title="$t('Group account — balance rolls up to child accounts')">—</span>
+                                    <template v-else>{{ Number(item.balance ?? 0).toFixed(2) }}</template>
+                                </td>
                                 <td class="text-center">{{ $t(item.is_predefined ? 'Yes' : 'No') }}</td>
                                 <td class="text-center">
                                     <span :class="item.active_status ? 'badge bg-success' : 'badge bg-secondary'">
@@ -135,6 +145,7 @@
         </div>
     </div>
 
+    <AutomatedAccountsDialog v-model="automatedDialogOpen" @saved="fetchData" />
 </template>
 <script setup>
 import CreatedInfo from '@/components/common/CreatedInfo.vue';
@@ -145,6 +156,7 @@ import { toast } from 'vue3-toastify';
 import ApprovalBadge from '@/components/common/ApprovalBadge.vue';
 import BasePagination from '@/components/common/BasePagination.vue';
 import Breadcrumb from '@/components/common/Breadcrumb.vue';
+import AutomatedAccountsDialog from '@/components/ledger-accounts/AutomatedAccountsDialog.vue';
 import { useApproval } from '@/composables/useApproval';
 import { usePermanentDelete } from '@/composables/usePermanentDelete';
 import { useFetch } from '@/composables/useFetch';
@@ -153,6 +165,8 @@ import { usePermission } from '@/composables/usePermission';
 import { t } from '@/i18n';
 
 const { can } = usePermission()
+
+const automatedDialogOpen = ref(false)
 
 const {
     items,
@@ -220,5 +234,14 @@ onMounted(() => {
 .ledger-filter-row > * {
     width: 100%;
     min-width: 0;
+}
+
+.group-balance-placeholder {
+    display: inline-block;
+    color: #6c757d;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
 }
 </style>

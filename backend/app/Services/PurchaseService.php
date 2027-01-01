@@ -106,7 +106,7 @@ class PurchaseService
                 'notes' => $data['notes'] ?? null,
                 'attachment' => $this->attachmentService->store($data['attachment'] ?? null, 'purchases'),
                 'debit_account_id' => $data['debit_account_id'] ?? $this->defaultDebitAccountId($data['purchase_type']),
-                'credit_account_id' => $data['credit_account_id'] ?? $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)?->id,
+                'credit_account_id' => $data['credit_account_id'] ?? $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)?->id,
                 'overall_discount' => $totals['overall_discount'],
                 'overall_vat' => $totals['overall_vat'],
                 'created_by' => Auth::id(),
@@ -153,7 +153,7 @@ class PurchaseService
                 $purchase->debit_account_id = $this->defaultDebitAccountId($purchase->purchase_type);
             }
 
-            $purchase->credit_account_id ??= $this->ledgerPostingService->predefinedAccount(LedgerPostingService::ACCOUNTS_PAYABLE_NUMBER)?->id;
+            $purchase->credit_account_id ??= $this->ledgerPostingService->automatedAccount(AutomatedAccountService::ACCOUNTS_PAYABLE)?->id;
 
             if ($totals) {
                 $purchase->overall_discount = $totals['overall_discount'];
@@ -276,9 +276,9 @@ class PurchaseService
      */
     private function defaultDebitAccountId(string $purchaseType): ?int
     {
-        $accountNumber = $purchaseType === 'asset_item' ? LedgerPostingService::INVENTORY_NUMBER : LedgerPostingService::PURCHASE_NUMBER;
+        $key = $purchaseType === 'asset_item' ? AutomatedAccountService::INVENTORY : AutomatedAccountService::PURCHASES;
 
-        return $this->ledgerPostingService->predefinedAccount($accountNumber)?->id;
+        return $this->ledgerPostingService->automatedAccountId($key);
     }
 
     /**

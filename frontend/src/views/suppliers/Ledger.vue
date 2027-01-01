@@ -43,8 +43,9 @@
                                 <label for="offset_account_id">{{ $t('Purchase Account (Debit):') }}</label>
                                 <select id="offset_account_id" class="form-control" v-model="form.offset_account_id">
                                     <option value="">{{ $t('Default (Purchases)') }}</option>
-                                    <option v-for="account in purchaseAccountOptions" :key="account.id" :value="account.id">
-                                        {{ account.account_number }} - {{ account.name }}
+                                    <option v-for="account in purchaseAccountOptions" :key="account.id" :value="account.id"
+                                        :disabled="!account.is_selectable">
+                                        {{ accountOptionText(account) }}
                                     </option>
                                 </select>
                                 <div v-if="errors.offset_account_id" class="error-msg">{{ errors.offset_account_id }}</div>
@@ -74,8 +75,9 @@
                                 <select class="form-control" v-model="form.payment_account_id"
                                     :disabled="!isBillPayment" :required="isBillPayment">
                                     <option value="" disabled>{{ $t('Select item') }}</option>
-                                    <option v-for="account in paymentAccounts" :key="account.id" :value="account.id">
-                                        {{ account.account_number }} - {{ account.name }}
+                                    <option v-for="account in paymentAccountOptions" :key="account.id" :value="account.id"
+                                        :disabled="!account.is_selectable">
+                                        {{ accountOptionText(account) }}
                                     </option>
                                 </select>
                                 <small v-if="!isBillPayment" class="text-muted">
@@ -173,7 +175,9 @@ import { useFetch } from '@/composables/useFetch';
 import { usePaginatedFetch } from '@/composables/usePaginatedFetch';
 import { usePermission } from '@/composables/usePermission';
 import { useRoute } from 'vue-router';
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions';
 import { t } from '@/i18n';
+import { automatedAccountId, fetchAutomatedAccounts } from '@/helpers/automatedAccounts';
 
 const route = useRoute();
 const { can } = usePermission()
@@ -213,8 +217,12 @@ const isPurchase = computed(() => form.transaction_type === 'Purchase')
 
 // Account type id of Asset, as seeded by the backend (account_types table).
 const ASSET = 1
-const ACCOUNTS_PAYABLE_NUMBER = '2110'
-const PURCHASES_ACCOUNT_NUMBER = '5120'
+const automatedAccounts = ref([])
+const loadAutomatedAccounts = async () => {
+    automatedAccounts.value = await fetchAutomatedAccounts()
+}
+const payableAccountId = computed(() => automatedAccountId(automatedAccounts.value, 'accounts_payable'))
+const purchasesAccountId = computed(() => automatedAccountId(automatedAccounts.value, 'purchases'))
 
 // Only open cash/bank accounts can be selected for a bill payment.
 const { items: paymentAccounts, fetchData: loadPaymentAccounts } = useFetch('/api/ledger-accounts/options', {
@@ -223,7 +231,10 @@ const { items: paymentAccounts, fetchData: loadPaymentAccounts } = useFetch('/ap
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
+
+const paymentAccountOptions = computed(() => buildAccountHierarchy(paymentAccounts.value))
 
 // The debit side of a manual Purchase entry can be any open transaction account except AP.
 const { items: ledgerAccounts, fetchData: loadPurchaseAccounts } = useFetch('/api/ledger-accounts/options', {
@@ -231,15 +242,17 @@ const { items: ledgerAccounts, fetchData: loadPurchaseAccounts } = useFetch('/ap
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
 
-const purchaseAccountOptions = computed(() =>
-    ledgerAccounts.value.filter((account) => account.account_number !== ACCOUNTS_PAYABLE_NUMBER))
+const purchaseAccountOptions = computed(() => buildAccountHierarchy(
+    ledgerAccounts.value.filter((account) => account.id !== payableAccountId.value),
+))
 
-watch(ledgerAccounts, (accounts) => {
-    if (form.offset_account_id || !accounts.length) return
+watch([ledgerAccounts, purchasesAccountId], ([accounts, purchasesId]) => {
+    if (form.offset_account_id || !accounts.length || !purchasesId) return
 
-    const defaultPurchaseAccount = accounts.find((account) => account.account_number === PURCHASES_ACCOUNT_NUMBER)
+    const defaultPurchaseAccount = accounts.find((account) => account.id === purchasesId)
     if (defaultPurchaseAccount) form.offset_account_id = defaultPurchaseAccount.id
 }, { immediate: true })
 
@@ -328,5 +341,6 @@ onMounted(() => {
     loadSupplier()
     fetchData()
     loadPurchaseAccounts()
+    loadAutomatedAccounts()
 })
 </script>

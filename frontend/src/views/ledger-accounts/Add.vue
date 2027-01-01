@@ -7,6 +7,12 @@
             <v-card style="padding: 5px; margin: 15px 0px;">
                 <form @submit.prevent="handleSubmit">
                     <div class="row">
+                        <div class="col-md-12" v-if="hasTransfer">
+                            <div class="alert alert-warning py-2">
+                                {{ $t('This parent account holds {amount}. Creating a child moves its balance and ledger history to the new child, and the parent becomes a group account.', { amount: Number(parentBalance).toFixed(2) }) }}
+                            </div>
+                        </div>
+
                         <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="account_type_id">{{ $t('Account Type:') }} <span class="text-danger">*</span></label>
@@ -38,7 +44,7 @@
                                         {{ index === 0 ? $t('None (top-level account)') : $t('None (stay at this level)') }}
                                     </option>
                                     <option v-for="account in level.options" :key="account.id" :value="account.id">
-                                        {{ account.account_number }} {{ account.name }}
+                                        {{ optionLabel(account) }}
                                     </option>
                                 </select>
                                 <div v-if="index === 0 && errors.parent_id" class="error-msg">{{ errors.parent_id }}</div>
@@ -71,15 +77,19 @@
                             <div class="form-group mb-3">
                                 <label for="opening_balance">{{ $t('Opening Balance:') }} <span class="text-danger">*</span></label>
                                 <input type="number" id="opening_balance" class="form-control" min="0" step="0.01"
-                                    :placeholder="$t('Opening Balance...')" v-model="form.opening_balance" required />
+                                    :placeholder="$t('Opening Balance...')" v-model="form.opening_balance" required
+                                    :disabled="hasTransfer" />
                                 <div v-if="errors.opening_balance" class="error-msg">{{ errors.opening_balance }}</div>
+                                <small class="text-muted" v-if="hasTransfer">
+                                    {{ $t('Inherited from the parent account.') }}
+                                </small>
                             </div>
                         </div>
 
                         <div class="col-md-6">
                             <div class="form-check mb-2">
                                 <input type="checkbox" class="form-check-input" id="is_transaction"
-                                    v-model="form.is_transaction" />
+                                    v-model="form.is_transaction" :disabled="hasTransfer" />
                                 <label class="form-check-label" for="is_transaction">
                                     {{ $t('Transaction account (entries can be posted to it)') }}
                                 </label>
@@ -143,6 +153,7 @@ const levels = ref([])
 // When a type has a single top-level account (e.g. "1000 Assets"), that root is
 // the implicit parent and the picker starts from its children.
 const rootAccountId = ref('')
+const rootAccount = ref(null)
 
 const fetchChildren = async (params) => {
     try {
@@ -159,6 +170,49 @@ const syncParent = () => {
     const chosen = levels.value.map((level) => level.selected).filter(Boolean)
     form.parent_id = chosen.length ? chosen[chosen.length - 1] : rootAccountId.value
 }
+
+const optionLabel = (account) => {
+    const balance = Math.abs(Number(account.balance ?? 0)) || Number(account.opening_balance ?? 0)
+    const label = `${account.account_number ?? ''} ${account.name}`.trim()
+
+    return balance > 0 ? `${label} (${Number(balance).toFixed(2)})` : label
+}
+
+const loadedAccounts = computed(() => {
+    const accounts = new Map()
+
+    if (rootAccount.value) {
+        accounts.set(rootAccount.value.id, rootAccount.value)
+    }
+
+    levels.value.forEach((level) => level.options.forEach((account) => accounts.set(account.id, account)))
+
+    return accounts
+})
+
+const selectedParent = computed(() => loadedAccounts.value.get(Number(form.parent_id)) ?? null)
+
+// The balance a newly created child would inherit from its parent.
+const parentBalance = computed(() => {
+    const parent = selectedParent.value
+
+    if (!parent) {
+        return 0
+    }
+
+    const balance = Math.abs(Number(parent.balance ?? 0))
+
+    return balance > 0 ? balance : Number(parent.opening_balance ?? 0)
+})
+
+const hasTransfer = computed(() => parentBalance.value > 0)
+
+watch(hasTransfer, (transfer) => {
+    if (transfer) {
+        form.is_transaction = true
+        form.opening_balance = 0
+    }
+})
 
 const onLevelChange = async (index) => {
     levels.value.splice(index + 1)
@@ -178,6 +232,7 @@ const onLevelChange = async (index) => {
 watch(() => form.account_type_id, async (typeId) => {
     levels.value = []
     rootAccountId.value = ''
+    rootAccount.value = null
     form.parent_id = ''
 
     if (!typeId) {
@@ -189,6 +244,7 @@ watch(() => form.account_type_id, async (typeId) => {
         const children = await fetchChildren({ parent_id: roots[0].id })
         if (children.length) {
             rootAccountId.value = roots[0].id
+            rootAccount.value = roots[0]
             levels.value = [{ options: children, selected: '' }]
             syncParent()
             return

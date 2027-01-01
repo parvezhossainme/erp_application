@@ -11,8 +11,9 @@
                         <label>{{ $t('Payment Account (Cash/Bank):') }}</label>
                         <select class="form-control" v-model="form.payment_account_id" required>
                             <option value="" disabled>{{ $t('Select item') }}</option>
-                            <option v-for="account in paymentAccounts" :key="account.id" :value="account.id">
-                                {{ account.account_number }} - {{ account.name }}
+                            <option v-for="account in paymentAccountOptions" :key="account.id" :value="account.id"
+                                :disabled="!account.is_selectable">
+                                {{ accountOptionText(account) }}
                             </option>
                         </select>
                         <div v-if="errors.payment_account_id" class="error-msg">{{ errors.payment_account_id }}</div>
@@ -52,6 +53,7 @@
 import axios from 'axios';
 import { toast } from 'vue3-toastify';
 import { useFetch } from '@/composables/useFetch';
+import { accountOptionText, buildAccountHierarchy } from '@/helpers/accountOptions';
 import { t } from '@/i18n';
 
 const props = defineProps({
@@ -87,7 +89,10 @@ const { items: paymentAccounts, fetchData: loadPaymentAccounts } = useFetch('/ap
     is_transaction: 1,
     active_status: 1,
     is_closed: 0,
+    include_groups: 1,
 })
+
+const paymentAccountOptions = computed(() => buildAccountHierarchy(paymentAccounts.value))
 
 watch(() => props.modelValue, (open) => {
     if (open) {

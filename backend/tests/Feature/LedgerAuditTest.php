@@ -36,3 +36,14 @@ it('finds an unbalanced entry and a posting with both sides on one line', functi
     expect($report['unbalanced_entries'])->toHaveCount(1)
         ->and($report['invalid_lines'])->toHaveCount(1);
 });
+
+it('reports an automated account that cannot receive entries', function () {
+    ChartOfAccount::query()->where('account_number', '1110')->update(['automated_key' => null]);
+    ChartOfAccount::factory()->asset()->group()->create(['automated_key' => 'petty_cash']);
+
+    expect(Artisan::call('ledger:audit', ['--json' => true]))->toBe(1);
+
+    $report = json_decode(Artisan::output(), true);
+
+    expect(collect($report['invalid_automated_accounts'])->pluck('key'))->toContain('petty_cash');
+});
