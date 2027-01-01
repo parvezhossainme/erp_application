@@ -101,6 +101,7 @@ export default {
         passwordPlaceholder: 'Enter your password',
         submit: 'Sign In',
         logoutSuccess: 'Successfully Logout Account!',
+        rightsReserved: 'All rights reserved.',
     },
 
     pagination: {
