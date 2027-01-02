@@ -54,6 +54,7 @@ playwright-report/
 
 /backend/vendor/*
 /backend/node_modules
+/payroll_software/vendor/
 
 # Local run script state (logs, pids)
 .run/

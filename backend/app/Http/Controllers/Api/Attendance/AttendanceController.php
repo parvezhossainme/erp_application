@@ -208,9 +208,9 @@ class AttendanceController extends Controller
         return ApiResponse::success($result);
     }
 
-    public function update(Request $request, int $id, AttendanceCalculationService $service): JsonResponse
+    public function update(Request $request, DailyAttendance $dailyAttendance, AttendanceCalculationService $service): JsonResponse
     {
-        $attendance = DailyAttendance::findOrFail($id);
+        $attendance = $dailyAttendance;
 
         $data = $request->validate([
             'status' => ['required', 'string', Rule::in([
@@ -252,9 +252,9 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(DailyAttendance $dailyAttendance): JsonResponse
     {
-        DailyAttendance::findOrFail($id)->delete();
+        $dailyAttendance->delete();
 
         return response()->json(['message' => 'Attendance deleted successfully.']);
     }

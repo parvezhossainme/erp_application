@@ -17,9 +17,9 @@ beforeEach(function () {
 
 it('reverses the opening entry of a supplier deleted before deletion reversed it', function () {
     $supplier = Supplier::factory()->create(['opening_balance' => 3000]);
-    $assets = ChartOfAccount::query()->where('account_number', '1000')->first();
+    $asset = ChartOfAccount::query()->where('account_number', LedgerPostingService::PETTY_CASH_NUMBER)->first();
     app(LedgerPostingService::class)->post($supplier, ['date' => '2026-01-01'], [
-        ['account_id' => $assets->id, 'debit' => 3000],
+        ['account_id' => $asset->id, 'debit' => 3000],
         ['account_id' => $this->payable->id, 'credit' => 3000],
     ]);
     $supplier->delete();
@@ -29,7 +29,7 @@ it('reverses the opening entry of a supplier deleted before deletion reversed it
 
     expect(AccountTransaction::query()->whereMorphedTo('source', $supplier)->count())->toBe(2)
         ->and($this->payable->balance)->toBe(0.0)
-        ->and($assets->balance)->toBe(0.0);
+        ->and($asset->balance)->toBe(0.0);
 });
 
 it('posts the missing opening entry of a liability account against Capital, once', function () {

@@ -87,19 +87,6 @@ class LedgerPostingService
     }
 
     /**
-     * The top-level group account of a type (e.g. "Assets", "Owner's Equity"),
-     * which the payroll module uses as the balancing side of opening balances.
-     */
-    public function rootAccount(int $accountTypeId): ?ChartOfAccount
-    {
-        return ChartOfAccount::query()
-            ->where('account_type_id', $accountTypeId)
-            ->whereNull('parent_id')
-            ->orderBy('id')
-            ->first();
-    }
-
-    /**
      * Record a journal entry. Zero-amount lines are skipped, and the entry is
      * refused unless its debits equal its credits.
      *
